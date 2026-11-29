@@ -4,8 +4,8 @@ export function naijaKoblasClerkAppearance(theme: BrandTheme) {
   const dark = theme === "dark";
   const palette = dark
     ? {
-        primary: "#20a052",
-        primaryHover: "#197a3e",
+        primary: "#1e7f46", // white text 5.0:1 (was #20a052 at 3.4:1)
+        primaryHover: "#18693a",
         text: "#f2f5f1",
         muted: "#a5b0a7",
         surface: "#141b16",
@@ -14,8 +14,8 @@ export function naijaKoblasClerkAppearance(theme: BrandTheme) {
         gold: "#d2ad70",
       }
     : {
-        primary: "#1e8f49",
-        primaryHover: "#176f36",
+        primary: "#1b6b3c", // white text 6.4:1 (was #1e8f49 at 4.1:1)
+        primaryHover: "#175c33",
         text: "#16271b",
         muted: "#68756c",
         surface: "#fffefa",
