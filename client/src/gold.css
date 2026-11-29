@@ -73,6 +73,11 @@ html.dark body { background: #0b1f16; }
 .nk-search:focus-within { border-color: var(--nk-green-soft); }
 .nk-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: none; color: var(--ref-text); font-size: 14px; }
 .nk-search input::placeholder { color: var(--ref-muted); }
+/* When the header is crowded (e.g. admin links), the bar collapses to a round search button instead of an empty pill. */
+.nk-search--bar { container-type: inline-size; min-width: 44px; padding: 0 13px; }
+.nk-search-icon { display: grid; flex: 0 0 auto; place-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.nk-search-icon:hover { color: var(--nk-green-soft); }
+@container (max-width: 150px) { .nk-search--bar input { display: none; } }
 .nk-actions { display: flex; align-items: center; gap: 6px; padding-left: 16px; border-left: 1px solid var(--ref-line); }
 .nk-icon { position: relative; display: grid; width: 42px; height: 42px; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--ref-text); text-decoration: none; cursor: pointer; }
 .nk-icon:hover { color: var(--nk-green-soft); background: var(--nk-green-tint); }
