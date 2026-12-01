@@ -417,7 +417,60 @@ export const policyAcceptances = pgTable("policyAcceptances", {
   userVersionUnique: uniqueIndex("policyAcceptances_user_version_unique").on(table.userId, table.policyVersionId),
 }));
 
+/** Commission rate history. The latest row applies to new orders; earlier orders keep the rate they were bought at. */
+export const commissionRules = pgTable("commissionRules", {
+  id: serial("id").primaryKey(),
+  rateBps: integer("rateBps").notNull(),
+  note: text("note"),
+  createdByUserId: integer("createdByUserId"),
+  effectiveFrom: timestamp("effectiveFrom", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
+}, table => ({
+  creatorFk: foreignKey({ name: "commissionRules_creator_fk", columns: [table.createdByUserId], foreignColumns: [users.id] }).onDelete("set null"),
+  rateRange: check("commissionRules_rate_range", sql`${table.rateBps} >= 0 AND ${table.rateBps} <= 5000`),
+}));
+
+/** Commission snapshot per order line, taken at checkout so later rate changes never alter it (US-PAY-04). */
+export const orderItemCommissions = pgTable("orderItemCommissions", {
+  orderItemId: integer("orderItemId").primaryKey(),
+  commissionRuleId: integer("commissionRuleId"),
+  rateBps: integer("rateBps").notNull(),
+  grossKobo: integer("grossKobo").notNull(),
+  commissionKobo: integer("commissionKobo").notNull(),
+  sellerEarningsKobo: integer("sellerEarningsKobo").notNull(),
+  createdAt: createdAt(),
+}, table => ({
+  itemFk: foreignKey({ name: "orderItemCommissions_item_fk", columns: [table.orderItemId], foreignColumns: [orderItems.id] }).onDelete("cascade"),
+  ruleFk: foreignKey({ name: "orderItemCommissions_rule_fk", columns: [table.commissionRuleId], foreignColumns: [commissionRules.id] }).onDelete("restrict"),
+  amountsConsistent: check("orderItemCommissions_amounts", sql`${table.commissionKobo} >= 0 AND ${table.sellerEarningsKobo} >= 0 AND ${table.grossKobo} = ${table.commissionKobo} + ${table.sellerEarningsKobo}`),
+}));
+
+export const settlementStatuses = ["pending_eligibility", "eligible", "on_hold", "processing", "settled", "failed", "reversed"] as const;
+
+/** Seller earnings, one entry per paid order line. Settlement status is separate from payment and delivery status. */
+export const sellerLedgerEntries = pgTable("sellerLedgerEntries", {
+  id: serial("id").primaryKey(),
+  sellerUserId: integer("sellerUserId").notNull(),
+  orderId: integer("orderId").notNull(),
+  orderItemId: integer("orderItemId").notNull(),
+  entryType: varchar("entryType", { length: 16 }).notNull(),
+  grossKobo: integer("grossKobo").notNull(),
+  commissionKobo: integer("commissionKobo").notNull(),
+  amountKobo: integer("amountKobo").notNull(),
+  settlementStatus: varchar("settlementStatus", { length: 24 }).default("pending_eligibility").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, table => ({
+  sellerFk: foreignKey({ name: "sellerLedgerEntries_seller_fk", columns: [table.sellerUserId], foreignColumns: [users.id] }).onDelete("restrict"),
+  orderFk: foreignKey({ name: "sellerLedgerEntries_order_fk", columns: [table.orderId], foreignColumns: [orders.id] }).onDelete("restrict"),
+  itemFk: foreignKey({ name: "sellerLedgerEntries_item_fk", columns: [table.orderItemId], foreignColumns: [orderItems.id] }).onDelete("restrict"),
+  itemTypeUnique: uniqueIndex("sellerLedgerEntries_item_type_unique").on(table.orderItemId, table.entryType),
+  sellerCreatedIdx: index("sellerLedgerEntries_seller_createdAt_idx").on(table.sellerUserId, table.createdAt),
+  knownType: check("sellerLedgerEntries_type", sql`${table.entryType} IN ('sale')`),
+  knownSettlement: check("sellerLedgerEntries_settlement", sql`${table.settlementStatus} IN ('pending_eligibility', 'eligible', 'on_hold', 'processing', 'settled', 'failed', 'reversed')`),
+}));
+
 export type AccountRole = (typeof accountRoles)[number];
+export type SettlementStatus = (typeof settlementStatuses)[number];
 export type ArtisanProfile = typeof artisanProfiles.$inferSelect;
 export type VerificationEvidence = typeof verificationEvidence.$inferSelect;
 export type VerificationEvidenceKind = (typeof verificationEvidenceKinds)[number];

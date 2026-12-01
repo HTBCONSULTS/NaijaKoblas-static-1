@@ -267,3 +267,7 @@ html:not(.dark) .account-summary { background: var(--ref-deep); }
 .review-evidence img { width: 140px; height: 140px; object-fit: cover; border: 1px solid var(--ref-line); }
 .review-evidence span { display: block; color: var(--ref-muted); font-size: 11px; text-transform: capitalize; }
 @media (max-width: 600px) { .review-detail dl { grid-template-columns: 1fr; } }
+
+/* Verified artisan badge */
+.verified-artisan { display: inline-flex; align-items: center; gap: 4px; color: var(--nk-green-soft, #1b6b3c); font-size: 12px; font-weight: 700; vertical-align: middle; }
+.seller-store-hero .verified-artisan { margin: 4px 0 6px; font-size: 13px; }
