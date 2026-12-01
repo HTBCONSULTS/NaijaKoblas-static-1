@@ -14,6 +14,9 @@ export const ENV = {
   get cloudinaryCloudName() { return process.env.CLOUDINARY_CLOUD_NAME ?? ""; },
   get cloudinaryApiKey() { return process.env.CLOUDINARY_API_KEY ?? ""; },
   get cloudinaryApiSecret() { return process.env.CLOUDINARY_API_SECRET ?? ""; },
+  // Transactional email (Resend). Both must be set; otherwise email is skipped and in-app notifications still work.
+  get resendApiKey() { return process.env.RESEND_API_KEY ?? ""; },
+  get emailFrom() { return process.env.EMAIL_FROM ?? ""; },
   get isProduction() { return process.env.NODE_ENV === "production"; },
   // These service credentials are unrelated to user sign-in and still power optional Manus services.
   get forgeApiUrl() { return process.env.MANUS_API_URL ?? ""; },

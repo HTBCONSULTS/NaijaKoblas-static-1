@@ -3,7 +3,9 @@ import type { Express, NextFunction, Request, RequestHandler, Response } from "e
 import multer from "multer";
 import { Readable } from "node:stream";
 import { TRPCError } from "@trpc/server";
-import type { User } from "../../drizzle/schema";
+import { verificationEvidenceKinds, type User, type VerificationEvidenceKind } from "../../drizzle/schema";
+import { addVerificationEvidence, getEvidenceUploadTarget } from "../artisanApplications";
+import { MAX_VERIFICATION_EVIDENCE_FILES } from "../commerce/artisan-application";
 import {
   canUploadProductImages,
   detectProductImageFormat,
@@ -342,8 +344,102 @@ function registerDashboardBackgroundRoutes(app: Express) {
   });
 }
 
+const EVIDENCE_LINK_SECONDS = 10 * 60;
+
+/** Short-lived signed link to a private evidence file. Never stored; generated per view. */
+export function privateEvidenceUrl(publicId: string, format: string) {
+  configureCloudinary();
+  return cloudinary.utils.private_download_url(publicId, format, {
+    resource_type: "image",
+    type: "private",
+    expires_at: Math.floor(Date.now() / 1000) + EVIDENCE_LINK_SECONDS,
+  });
+}
+
+export async function removePrivateEvidence(publicId: string) {
+  configureCloudinary();
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await cloudinary.uploader.destroy(publicId, { resource_type: "image", type: "private", invalidate: true });
+      if (response.result === "ok" || response.result === "not found") return;
+    } catch {
+      // Retry transient provider errors without logging asset identifiers.
+    }
+  }
+  console.error("[Uploads] Private evidence cleanup failed; manual review may be required.");
+}
+
+function storePrivateEvidence(buffer: Buffer, folder: string) {
+  return new Promise<{ public_id?: string; format?: string; bytes?: number }>((resolve, reject) => {
+    const upload = cloudinary.uploader.upload_stream({
+      resource_type: "image",
+      type: "private",
+      folder,
+      unique_filename: true,
+      use_filename: false,
+      overwrite: false,
+      allowed_formats: ["jpg", "png", "webp"],
+    }, (error, result) => (error || !result ? reject(error ?? new Error("Cloudinary returned no result.")) : resolve(result)));
+    Readable.from([buffer]).pipe(upload);
+  });
+}
+
+/** Artisan verification evidence: one private image per request, only while the application is editable. */
+function registerVerificationEvidenceRoutes(app: Express) {
+  app.post("/api/uploads/artisan/evidence", requireVerifiedMarketplaceUser, requireCloudinaryStorage, rateLimitProductUploads,
+    rejectOversizedMultipartRequest, limitConcurrentProductUploads, parseBackgroundImage,
+    async (req: Request, res: Response) => {
+      const user = (req as AuthenticatedUploadRequest).appUser!;
+      const file = (req as Request & { file?: Express.Multer.File }).file;
+      const kind = String(req.query.kind ?? "");
+      let publicId: string | undefined;
+      try {
+        if (!(verificationEvidenceKinds as readonly string[]).includes(kind)) {
+          res.status(400).json({ error: "Choose whether this photo shows your work, your workshop or your ID." });
+          return;
+        }
+        if (!file || file.size <= 0) {
+          res.status(400).json({ error: "Choose an image to upload." });
+          return;
+        }
+        if (!detectProductImageFormat(file.mimetype, file.buffer)) {
+          res.status(400).json({ error: "Image content did not match an accepted JPEG, PNG or WebP file." });
+          return;
+        }
+        const target = await getEvidenceUploadTarget(user.id);
+        if (!target.ok) {
+          res.status(409).json({ error: target.error });
+          return;
+        }
+        configureCloudinary();
+        const result = await storePrivateEvidence(file.buffer, `naijakoblas/verification/${target.applicationId}`);
+        publicId = result.public_id;
+        if (!publicId || !result.format) throw new Error("Cloudinary metadata was incomplete.");
+        const saved = await addVerificationEvidence(user.id, {
+          kind: kind as VerificationEvidenceKind,
+          publicId,
+          format: result.format,
+          bytes: result.bytes ?? file.size,
+        });
+        if (!saved) {
+          await removePrivateEvidence(publicId);
+          res.status(409).json({ error: `You can add up to ${MAX_VERIFICATION_EVIDENCE_FILES} photos, and only before your application is submitted.` });
+          return;
+        }
+        res.status(201).json({ id: saved.id, kind: saved.kind, url: privateEvidenceUrl(saved.publicId, saved.format) });
+      } catch {
+        if (publicId) await removePrivateEvidence(publicId);
+        console.warn("[Uploads] Verification evidence upload failed.");
+        res.status(502).json({ error: "The photo could not be saved. Please try again." });
+      } finally {
+        releaseProductUploadSlot(req);
+      }
+    });
+}
+
 export function registerProductUploadRoutes(app: Express) {
   registerDashboardBackgroundRoutes(app);
+  registerVerificationEvidenceRoutes(app);
   app.post(
     "/api/uploads/products/:productId/images",
     requireVerifiedMarketplaceUser,

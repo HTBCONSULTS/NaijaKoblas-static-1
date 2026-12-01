@@ -242,7 +242,7 @@ describe("Stripe webhook route", () => {
 describe("Stripe migration", () => {
   it("only creates new objects the migration runner can pre-check", () => {
     const migrations = readMigrationFiles({ migrationsFolder: path.resolve(__dirname, "../../drizzle/postgres") });
-    const stripe = migrations.at(-1)!;
+    const stripe = migrations[6]!; // 0006_stripe_checkout
     const objects = extractPendingMigrationObjects([stripe]);
     expect(objects.tableNames).toEqual(["stripeCheckoutSessions"]);
     expect(objects.indexNames).toEqual(["stripeCheckoutSessions_sessionId_unique"]);

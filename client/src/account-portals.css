@@ -225,3 +225,45 @@ html:not(.dark) .account-summary { background: var(--ref-deep); }
   .seller-stock-form label, .seller-stock-form .button { flex-basis: 100%; width: 100%; }
   .product-dropzone { padding: 20px 13px; }
 }
+
+/* Artisan application (/seller/apply) */
+.artisan-apply .portal-header .status-label { flex: 0 0 auto; }
+.artisan-apply fieldset { margin: 0 0 20px; padding: 0; border: 0; min-width: 0; }
+.artisan-apply .form-field > span { color: var(--ref-muted); }
+.artisan-apply .form-field input, .artisan-apply .form-field textarea, .artisan-apply .form-field select { width: 100%; min-height: 42px; padding: 10px 12px; border: 1px solid var(--ref-line); background: var(--ref-deep); color: var(--ref-text); font-size: 14px; }
+.artisan-apply .form-section { border-top-color: var(--ref-line); }
+.artisan-apply .form-section h2 { color: var(--ref-text); }
+.artisan-apply__request { border-color: #c99a2e; background: rgba(201, 154, 46, .1); }
+.artisan-evidence { display: grid; gap: 22px; margin-top: 16px; }
+.artisan-evidence__group h3 { margin: 0 0 4px; color: var(--ref-text); font-size: 15px; }
+.artisan-evidence__items { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.artisan-evidence__items figure { position: relative; width: 110px; height: 110px; margin: 0; border: 1px solid var(--ref-line); background: var(--ref-deep); }
+.artisan-evidence__items img { width: 100%; height: 100%; object-fit: cover; }
+.artisan-evidence__items figure button { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .65); color: #fff; cursor: pointer; }
+.artisan-evidence__add { display: grid; place-items: center; align-content: center; gap: 6px; width: 110px; height: 110px; border: 1px dashed var(--ref-line); color: var(--ref-muted); font-size: 12px; cursor: pointer; }
+.artisan-evidence__add:focus-within { outline: 2px solid var(--ref-green-bright); }
+.artisan-evidence__add input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.artisan-agreement { border: 1px solid var(--ref-line); background: var(--ref-surface); }
+.artisan-agreement summary { padding: 14px 16px; color: var(--ref-text); font-weight: 700; cursor: pointer; }
+.artisan-agreement > div { max-height: 360px; overflow: auto; padding: 0 16px 16px; color: var(--ref-muted); font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
+.artisan-agree { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; color: var(--ref-text); font-size: 14px; }
+.artisan-agree input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--ref-green-bright); }
+@media (max-width: 640px) { .artisan-apply .form-grid { grid-template-columns: 1fr; } }
+
+/* Seller application review */
+.review-counts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.review-counts button { min-height: 40px; padding: 8px 14px; border: 1px solid var(--ref-line); background: transparent; color: var(--ref-muted); cursor: pointer; }
+.review-counts button[aria-pressed="true"] { border-color: var(--ref-green-bright); color: var(--ref-text); }
+.review-search { width: 100%; max-width: 420px; min-height: 42px; margin-bottom: 16px; padding: 10px 12px; border: 1px solid var(--ref-line); background: var(--ref-deep); color: var(--ref-text); font-size: 14px; }
+.review-detail { display: grid; gap: 18px; margin-top: 14px; padding: 18px; border: 1px solid var(--ref-line); background: var(--ref-deep); }
+.review-detail dl { display: grid; grid-template-columns: minmax(130px, max-content) 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
+.review-detail dt { color: var(--ref-muted); }
+.review-detail dd { margin: 0; color: var(--ref-text); overflow-wrap: anywhere; white-space: pre-wrap; }
+.review-detail h4 { margin: 0 0 8px; color: var(--ref-text); font-size: 14px; }
+.review-detail ol { margin: 0; padding-left: 18px; color: var(--ref-muted); font-size: 12px; }
+.review-detail textarea { width: 100%; min-height: 80px; padding: 10px 12px; border: 1px solid var(--ref-line); background: var(--ref-surface); color: var(--ref-text); font-size: 14px; }
+.review-evidence { display: flex; flex-wrap: wrap; gap: 10px; }
+.review-evidence a { display: block; width: 140px; }
+.review-evidence img { width: 140px; height: 140px; object-fit: cover; border: 1px solid var(--ref-line); }
+.review-evidence span { display: block; color: var(--ref-muted); font-size: 11px; text-transform: capitalize; }
+@media (max-width: 600px) { .review-detail dl { grid-template-columns: 1fr; } }

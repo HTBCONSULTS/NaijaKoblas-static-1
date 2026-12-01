@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { ArrowRight, BadgeCheck, Clock3, PackageCheck, ShieldCheck, Store, UserRound, UsersRound } from "lucide-react";
 import { BecomeSellerButton } from "@/components/store/BecomeSellerButton";
+import { SellerApplicationsReview } from "@/components/store/SellerApplicationsReview";
 import { trpc } from "@/lib/trpc";
 import { money } from "@/store";
 import { useAuthRuntime } from "@/_core/auth-runtime";
@@ -61,7 +62,7 @@ export function AccountPage() {
             ? "Your seller workspace is active."
             : user.role === "seller"
               ? "The seller account record is incomplete. Contact NaijaKoblas support before continuing."
-              : "Request seller access; an administrator approves new sellers.";
+              : "Apply to sell; our team verifies every artisan before their workspace opens.";
 
   return <main><section className="portal-shell container-wide"><div className="portal-header"><div><span className="eyebrow">Your NaijaKoblas space</span><h1>Welcome{user.name ? `, ${user.name}` : " back"}.</h1><p>Manage your customer account and marketplace access from one secure sign-in.</p></div><span className={`role-badge role-badge--${user.role}`}>{roleLabels[user.role]}</span></div>
     <div className="portal-grid">
@@ -92,12 +93,10 @@ export function SuspendedSellerFulfillmentPage() {
 }
 
 export function StaffDashboardPage() {
-  const applications = trpc.staff.sellerApplications.useQuery();
-  const review = trpc.staff.reviewSellerApplication.useMutation({ onSuccess: () => applications.refetch() });
-  if (applications.isLoading) return <LoadingPanel label="Loading seller oversight records…" />;
-  if (applications.error) return <AccessDenied title="Staff access required" copy="This review workspace is available only to trusted staff and administrators." actionHref="/account" actionLabel="Go to my account" />;
-
-  return <main><section className="portal-shell container-wide"><div className="portal-header"><div><span className="eyebrow">Seller safety and oversight</span><h1>Seller accounts</h1><p>Seller accounts activate directly. Legacy pending applications can still be resolved here, and active sellers can be suspended or reinstated for marketplace safety.</p></div><span className="role-badge role-badge--staff">Staff portal</span></div><div className="portal-list">{applications.data?.length ? applications.data.map(({ application, applicant }) => <article className="portal-row" key={application.id}><div><span className={`status-label status-label--${application.status}`}>{application.status}</span><h2>{application.businessName}</h2><p>{application.legalName} · {application.city} · {application.craftSummary}</p><small>{applicant.email ?? application.email}</small>{application.reviewNote && <small>{application.reviewNote}</small>}</div><div className="portal-row-actions">{application.status === "pending" && <><button className="button button--dark" disabled={review.isPending} onClick={() => review.mutate({ applicationId: application.id, status: "approved", reviewNote: "Approved from the staff portal." })}>Approve</button><button className="button button--outline" disabled={review.isPending} onClick={() => review.mutate({ applicationId: application.id, status: "rejected", reviewNote: "Please contact partnerships for next steps." })}>Decline</button></>}{application.status === "approved" && <button className="button button--outline" disabled={review.isPending} onClick={() => review.mutate({ applicationId: application.id, status: "suspended", reviewNote: "Seller access paused by the staff portal." })}>Suspend</button>}{application.status === "suspended" && <button className="button button--dark" disabled={review.isPending} onClick={() => review.mutate({ applicationId: application.id, status: "approved", reviewNote: "Seller access restored by the staff portal." })}>Re-approve</button>}</div></article>) : <div className="portal-card portal-empty"><BadgeCheck size={24} /><h2>No seller records yet</h2><p>Self-service sellers and legacy applications will appear here.</p></div>}</div>{review.error && <p className="portal-error">{review.error.message}</p>}</section></main>;
+  const access = trpc.staff.sellerApplications.useQuery(undefined, { retry: false });
+  if (access.isLoading) return <LoadingPanel label="Loading seller oversight records…" />;
+  if (access.error) return <AccessDenied title="Staff access required" copy="This review workspace is available only to trusted staff and administrators." actionHref="/account" actionLabel="Go to my account" />;
+  return <main><section className="portal-shell container-wide"><div className="portal-header"><div><span className="eyebrow">Artisan verification</span><h1>Seller applications</h1><p>Review each artisan's details, evidence and seller agreement, then approve, decline or ask for more information. Active sellers can be suspended or reinstated.</p></div><span className="role-badge role-badge--staff">Staff portal</span></div><SellerApplicationsReview /></section></main>;
 }
 
 export function AdminDashboardPage() {

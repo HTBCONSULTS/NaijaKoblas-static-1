@@ -5,6 +5,9 @@ import { Pool } from "pg";
 import {
   accountAuditEvents,
   adminBootstrap,
+  artisanProfiles,
+  policyAcceptances,
+  policyVersions,
   customerProfiles,
   orders,
   orderItems,
@@ -26,6 +29,7 @@ import {
 } from "../drizzle/schema";
 import { canBootstrapInitialAdmin, canTransitionSellerApplication, isStoreOwnerRole, STORE_OWNER_ROLES } from "./_core/authorization";
 import { decideSellerActivation } from "./commerce/seller-activation";
+import { applicationReference, applicationStage, isReadyForApproval, SELLER_AGREEMENT_POLICY_KEY } from "./commerce/artisan-application";
 import { ENV } from "./_core/env";
 import type { PaymentProvider } from "./payments/provider";
 import { canTransitionFulfillment, deriveFulfillmentOrderStatus, type FulfillmentStatus } from "./commerce/fulfillment";
@@ -603,16 +607,20 @@ export async function listSellerApplications(status?: SellerApplicationStatus) {
   const selection = {
     application: sellerApplications,
     applicant: { id: users.id, name: users.name, email: users.email, role: users.role },
+    profile: { submittedAt: artisanProfiles.submittedAt, infoRequestedAt: artisanProfiles.infoRequestedAt, state: artisanProfiles.state },
   };
-  if (status) {
-    return database.select(selection).from(sellerApplications)
-      .innerJoin(users, eq(sellerApplications.userId, users.id))
-      .where(eq(sellerApplications.status, status))
-      .orderBy(desc(sellerApplications.updatedAt));
-  }
-  return database.select(selection).from(sellerApplications)
+  const rows = await database.select(selection).from(sellerApplications)
     .innerJoin(users, eq(sellerApplications.userId, users.id))
+    .leftJoin(artisanProfiles, eq(artisanProfiles.applicationId, sellerApplications.id))
+    .where(status ? eq(sellerApplications.status, status) : undefined)
     .orderBy(desc(sellerApplications.updatedAt));
+  const withReference = rows.map(row => ({
+    ...row,
+    reference: applicationReference(row.application.id),
+    stage: applicationStage(row.application.status, row.profile),
+  }));
+  // Drafts are the applicant's own work in progress; reviewers see them only in the "all" view.
+  return status === "pending" ? withReference.filter(row => row.stage !== "draft") : withReference;
 }
 
 /** Updates seller role, store availability, workflow state, and audit log atomically. */
@@ -641,6 +649,18 @@ export async function transitionSellerApplication(input: {
     if (!application) return { success: false as const, reason: "not_found" as const };
     if (!canTransitionSellerApplication(application.status, input.status)) {
       return { success: false as const, reason: "invalid_transition" as const };
+    }
+    if (application.status === "pending" && input.status === "approved") {
+      // First approval needs a submitted verification file and an accepted seller agreement (ART-10, US-POL-02).
+      // Reinstating a suspended seller is not a first approval and skips this.
+      const profiles = await tx.select({ submittedAt: artisanProfiles.submittedAt, infoRequestedAt: artisanProfiles.infoRequestedAt })
+        .from(artisanProfiles).where(eq(artisanProfiles.applicationId, application.id)).limit(1);
+      const accepted = await tx.select({ id: policyAcceptances.id }).from(policyAcceptances)
+        .innerJoin(policyVersions, eq(policyVersions.id, policyAcceptances.policyVersionId))
+        .where(and(eq(policyAcceptances.userId, application.userId), eq(policyVersions.policyKey, SELLER_AGREEMENT_POLICY_KEY))).limit(1);
+      if (!isReadyForApproval(profiles[0] ?? null, accepted.length > 0)) {
+        return { success: false as const, reason: "incomplete_application" as const };
+      }
     }
     const updatedAt = new Date();
     const updated = await tx.update(sellerApplications).set({

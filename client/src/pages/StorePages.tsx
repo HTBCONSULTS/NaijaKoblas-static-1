@@ -552,7 +552,7 @@ function SellerActivationPanel() {
               ? "The seller account record is incomplete. Contact NaijaKoblas support before continuing."
               : isActiveSeller
                 ? "Your seller workspace is active. Continue to manage listings, stock and paid-order fulfillment."
-                : sellerApplication?.status === "pending" ? "Your request is waiting for an administrator. You'll get a notification when it's reviewed." : "Send a request to become a seller. Once an admin approves it, your seller workspace opens and you can start listing products."}</p>
+                : sellerApplication?.status === "pending" ? "Your application is in progress. Open it to finish, or to see where it is in review." : "Apply to sell with your business details and photos of your work. Once our team verifies you, your seller workspace opens and you can start listing products."}</p>
       </div>
       <div className="vendor-auth-cta">
         <BadgeCheck size={24} />
