@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+import { readMigrationFiles } from "drizzle-orm/migrator";
 import { describe, expect, it } from "vitest";
 import {
   extractPendingMigrationObjects,
@@ -117,5 +119,12 @@ describe("pending PostgreSQL migration preflight", () => {
         "Unsupported PostgreSQL migration statement",
       );
     }
+  });
+
+  it("accepts every committed migration after the baseline, so deploy-time preflight cannot fail closed on them", () => {
+    const migrationsFolder = fileURLToPath(new URL("../../drizzle/postgres", import.meta.url));
+    const pending = readMigrationFiles({ migrationsFolder }).slice(1);
+    const objects = extractPendingMigrationObjects(pending);
+    expect(objects.tableNames).toEqual(expect.arrayContaining(["artisanProfiles", "verificationEvidence", "policyVersions", "policyAcceptances"]));
   });
 });

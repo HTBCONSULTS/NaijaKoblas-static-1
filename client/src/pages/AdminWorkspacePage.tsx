@@ -4,6 +4,7 @@ import {
   BadgeCheck,
   Check,
   ClipboardCheck,
+  FileText,
   Store,
   X,
   BarChart3,
@@ -19,6 +20,7 @@ import {
 import { Link, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { money } from "@/store";
+import { SellerApplicationsReview } from "@/components/store/SellerApplicationsReview";
 
 const AdminProductManagementPage = lazy(() => import("./admin/ProductManagementPage").then(module => ({ default: module.AdminProductManagementPage })));
 const AdminOverviewPage = lazy(() => import("./admin/OperationsPages").then(module => ({ default: module.AdminOverviewPage })));
@@ -27,6 +29,7 @@ const AdminCustomersPage = lazy(() => import("./admin/OperationsPages").then(mod
 const AdminCategoriesPage = lazy(() => import("./admin/OperationsPages").then(module => ({ default: module.AdminCategoriesPage })));
 const AdminAnalyticsPage = lazy(() => import("./admin/OperationsPages").then(module => ({ default: module.AdminAnalyticsPage })));
 const AdminSettingsPage = lazy(() => import("./admin/OperationsPages").then(module => ({ default: module.AdminSettingsPage })));
+const AdminPoliciesPage = lazy(() => import("./admin/PoliciesPage").then(module => ({ default: module.AdminPoliciesPage })));
 const AdminDashboardPage = lazy(() => import("./AccountPages").then(module => ({ default: module.AdminDashboardPage })));
 
 const sections = [
@@ -39,6 +42,7 @@ const sections = [
   { label: "Categories", href: "/admin/categories", icon: Tags },
   { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
   { label: "Settings", href: "/admin/settings", icon: Settings },
+  { label: "Policies", href: "/admin/policies", icon: FileText },
   { label: "Audit log", href: "/admin/audit", icon: Activity },
   { label: "Contact inbox", href: "/admin/contact", icon: Mail },
   { label: "Access & payments", href: "/admin/operations", icon: ShieldCheck },
@@ -182,29 +186,9 @@ function AdminApprovalsPage() {
 }
 
 function AdminSellersPage() {
-  const utils = trpc.useUtils();
-  const [status, setStatus] = useState<"approved" | "suspended" | "pending" | "rejected" | "all">("pending");
-  const sellers = trpc.staff.sellerApplications.useQuery(status === "all" ? undefined : { status }, { retry: false });
-  const review = trpc.staff.reviewSellerApplication.useMutation({ onSuccess: () => { void sellers.refetch(); void utils.staff.sellerApplications.invalidate(); } });
-  const act = (applicationId: number, next: "approved" | "rejected" | "suspended", verb: string) => {
-    if (!window.confirm(`${verb} this seller?`)) return;
-    review.mutate({ applicationId, status: next, reviewNote: `${verb} from the admin console.` });
-  };
   return <section className="admin-workspace-section">
-    <div className="section-heading"><div><span className="eyebrow">Seller oversight</span><h2>Sellers</h2><p>New seller requests wait here for your approval. Approving one opens that person's seller workspace. Suspend a seller to hide their listings and pause their tools; suspended sellers can still fulfil orders that were already paid.</p></div></div>
-    <div className="admin-filter-bar"><label>Status<select value={status} onChange={event => setStatus(event.target.value as typeof status)}><option value="pending">Requests</option><option value="approved">Active</option><option value="suspended">Suspended</option><option value="rejected">Rejected</option><option value="all">All</option></select></label></div>
-    {review.error && <p className="admin-products-error" role="alert">{review.error.message}</p>}
-    {sellers.isLoading ? <p className="portal-loading-copy">Loading sellers…</p>
-      : sellers.error ? <p className="portal-error">Seller records are temporarily unavailable.</p>
-      : sellers.data?.length ? <div className="portal-list">{sellers.data.map(({ application, applicant }) => <article className="portal-row" key={application.id}>
-        <div><span className={`status-label status-label--${application.status}`}>{application.status === "approved" ? "active" : application.status === "pending" ? "requested" : application.status}</span><h3>{application.businessName}</h3><p>{applicant.email ?? application.email} · {application.city}</p>{application.reviewNote && <small>{application.reviewNote}</small>}</div>
-        <div className="portal-row-actions">
-          {application.status === "pending" && <><button className="button button--dark" disabled={review.isPending} onClick={() => act(application.id, "approved", "Approve")}><BadgeCheck size={15} /> Approve</button><button className="button button--outline" disabled={review.isPending} onClick={() => act(application.id, "rejected", "Decline")}>Decline</button></>}
-          {application.status === "approved" && <button className="button button--outline admin-products-danger" disabled={review.isPending} onClick={() => act(application.id, "suspended", "Suspend")}>Suspend</button>}
-          {application.status === "suspended" && <button className="button button--dark" disabled={review.isPending} onClick={() => act(application.id, "approved", "Reinstate")}>Reinstate</button>}
-        </div>
-      </article>)}</div>
-      : <AdminEmpty title={status === "pending" ? "No pending requests" : "No sellers in this view"} copy={status === "pending" ? "New seller requests will appear here." : "Try another status filter."} />}
+    <div className="section-heading"><div><span className="eyebrow">Artisan verification</span><h2>Sellers</h2><p>Review artisan applications, their evidence and the seller agreement they accepted. Approving opens the seller's workspace. Suspend a seller to hide their listings and pause their tools; suspended sellers can still fulfil orders that were already paid.</p></div></div>
+    <SellerApplicationsReview />
   </section>;
 }
 
@@ -220,6 +204,7 @@ export function AdminWorkspacePage() {
   else if (path === "/admin/categories") section = <AdminCategoriesPage />;
   else if (path === "/admin/analytics") section = <AdminAnalyticsPage />;
   else if (path === "/admin/settings") section = <AdminSettingsPage />;
+  else if (path === "/admin/policies") section = <AdminPoliciesPage />;
   else if (path === "/admin/audit") section = <AdminAuditPage />;
   else if (path === "/admin/contact") section = <AdminContactInboxPage />;
   else if (path === "/admin/operations") section = <AdminDashboardPage />;

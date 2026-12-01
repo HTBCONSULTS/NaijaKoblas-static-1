@@ -335,7 +335,93 @@ export const sellerDashboardSettings = pgTable("sellerDashboardSettings", {
   knownTheme: check("sellerDashboardSettings_theme", sql`${table.theme} IN ('light', 'dark')`),
 }));
 
+export const artisanRegistrationStatuses = ["registered", "informal"] as const;
+export const verificationEvidenceKinds = ["portfolio", "workshop", "identity"] as const;
+
+/**
+ * Verification details for a seller application (1:1). Name, phone, trading name, description and city
+ * stay on sellerApplications. submittedAt null = draft; infoRequestedAt set = reviewer asked for more.
+ */
+export const artisanProfiles = pgTable("artisanProfiles", {
+  applicationId: integer("applicationId").primaryKey(),
+  registrationStatus: varchar("registrationStatus", { length: 16 }).notNull(),
+  cacNumber: varchar("cacNumber", { length: 40 }),
+  state: varchar("state", { length: 60 }).notNull(),
+  workshopAddress: varchar("workshopAddress", { length: 300 }).notNull(),
+  specialisation: varchar("specialisation", { length: 120 }).notNull(),
+  yearsExperience: integer("yearsExperience").notNull(),
+  productionMethods: text("productionMethods").notNull(),
+  socialLinks: jsonb("socialLinks").$type<string[]>().default([]).notNull(),
+  submittedAt: timestamp("submittedAt", { withTimezone: true, mode: "date" }),
+  infoRequestNote: text("infoRequestNote"),
+  infoRequestedAt: timestamp("infoRequestedAt", { withTimezone: true, mode: "date" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, table => ({
+  applicationFk: foreignKey({
+    name: "artisanProfiles_application_fk",
+    columns: [table.applicationId],
+    foreignColumns: [sellerApplications.id],
+  }).onDelete("cascade"),
+  knownRegistration: check("artisanProfiles_registration_status", sql`${table.registrationStatus} IN ('registered', 'informal')`),
+  experienceRange: check("artisanProfiles_experience_range", sql`${table.yearsExperience} >= 0 AND ${table.yearsExperience} <= 80`),
+}));
+
+/** Private evidence files (Cloudinary type "private"); reviewers see short-lived signed links only. */
+export const verificationEvidence = pgTable("verificationEvidence", {
+  id: serial("id").primaryKey(),
+  applicationId: integer("applicationId").notNull(),
+  kind: varchar("kind", { length: 16 }).notNull(),
+  publicId: varchar("publicId", { length: 255 }).notNull(),
+  format: varchar("format", { length: 8 }).notNull(),
+  bytes: integer("bytes").notNull(),
+  createdAt: createdAt(),
+}, table => ({
+  applicationFk: foreignKey({
+    name: "verificationEvidence_application_fk",
+    columns: [table.applicationId],
+    foreignColumns: [sellerApplications.id],
+  }).onDelete("cascade"),
+  publicIdUnique: uniqueIndex("verificationEvidence_publicId_unique").on(table.publicId),
+  applicationIdx: index("verificationEvidence_application_idx").on(table.applicationId),
+  knownKind: check("verificationEvidence_kind", sql`${table.kind} IN ('portfolio', 'workshop', 'identity')`),
+}));
+
+/** Immutable policy versions; a change is a new row so earlier acceptances keep pointing at what was agreed. */
+export const policyVersions = pgTable("policyVersions", {
+  id: serial("id").primaryKey(),
+  policyKey: varchar("policyKey", { length: 48 }).notNull(),
+  version: integer("version").notNull(),
+  title: varchar("title", { length: 180 }).notNull(),
+  body: text("body").notNull(),
+  effectiveAt: timestamp("effectiveAt", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
+  publishedByUserId: integer("publishedByUserId"),
+  createdAt: createdAt(),
+}, table => ({
+  publisherFk: foreignKey({
+    name: "policyVersions_publisher_fk",
+    columns: [table.publishedByUserId],
+    foreignColumns: [users.id],
+  }).onDelete("set null"),
+  keyVersionUnique: uniqueIndex("policyVersions_key_version_unique").on(table.policyKey, table.version),
+}));
+
+export const policyAcceptances = pgTable("policyAcceptances", {
+  id: serial("id").primaryKey(),
+  userId: integer("userId").notNull(),
+  policyVersionId: integer("policyVersionId").notNull(),
+  acceptedAt: timestamp("acceptedAt", { withTimezone: true, mode: "date" }).defaultNow().notNull(),
+}, table => ({
+  userFk: foreignKey({ name: "policyAcceptances_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("cascade"),
+  versionFk: foreignKey({ name: "policyAcceptances_version_fk", columns: [table.policyVersionId], foreignColumns: [policyVersions.id] }).onDelete("restrict"),
+  userVersionUnique: uniqueIndex("policyAcceptances_user_version_unique").on(table.userId, table.policyVersionId),
+}));
+
 export type AccountRole = (typeof accountRoles)[number];
+export type ArtisanProfile = typeof artisanProfiles.$inferSelect;
+export type VerificationEvidence = typeof verificationEvidence.$inferSelect;
+export type VerificationEvidenceKind = (typeof verificationEvidenceKinds)[number];
+export type PolicyVersion = typeof policyVersions.$inferSelect;
 export type SellerApplicationStatus = (typeof sellerApplicationStatuses)[number];
 export type ProductStatus = (typeof productStatuses)[number];
 export type OrderStatus = (typeof orderStatuses)[number];

@@ -12,11 +12,16 @@ import { productStatuses } from "../drizzle/schema";
 import { adminListingReviewRouter, adminProductManagementRouter } from "./admin/products";
 import { adminOperationsRouter } from "./admin/operations";
 import { adminSubmissionsRouter, publicSubmissionsRouter } from "./publicSubmissions";
+import { adminPoliciesRouter, artisanRouter, publicPoliciesRouter, staffArtisanProcedures } from "./artisanRouter";
+import { sendEmail } from "./_core/email";
 
 const reviewInput = z.object({
   applicationId: z.number().int().positive(),
   status: z.enum(["approved", "rejected", "suspended"]),
   reviewNote: z.string().trim().max(1_000).optional(),
+}).refine(input => input.status === "approved" || (input.reviewNote?.length ?? 0) >= 5, {
+  message: "Give a reason for this decision (at least 5 characters).",
+  path: ["reviewNote"],
 });
 const profileInput = z.object({
   firstName: z.string().trim().min(1).max(100),
@@ -355,18 +360,29 @@ export const appRouter = router({
           account_missing: "Applicant account not found.",
           privileged_account: "Privileged accounts cannot be reviewed as sellers.",
           concurrent_change: "This seller application changed before the review could be saved. Refresh and try again.",
+          incomplete_application: "This application can't be approved yet: it must be submitted with the seller agreement accepted, and not waiting on more information from the applicant.",
         }[decision.reason];
         throw new TRPCError({ code: decision.reason === "not_found" ? "NOT_FOUND" : "CONFLICT", message });
       }
+      const outcome = { approved: "approved", rejected: "not approved", suspended: "paused" }[input.status];
+      void sendEmail({
+        to: decision.application.email,
+        subject: `Your NaijaKoblas seller application was ${outcome}`,
+        text: `Hello ${decision.application.legalName},\n\nYour NaijaKoblas seller application was ${outcome}.${input.reviewNote ? `\n\nNote from our team: ${input.reviewNote}` : ""}\n\n${input.status === "approved" ? "Your seller workspace is ready: sign in and open Seller workspace to add products." : "Contact hello@naijakoblas.com if you have questions."}\n\nNaijaKoblas`,
+      });
       return decision.application;
     }),
+    ...staffArtisanProcedures,
   }),
+  artisan: artisanRouter,
+  policies: publicPoliciesRouter,
 
   admin: router({
     productManagement: adminProductManagementRouter,
     listingReviews: adminListingReviewRouter,
     operations: adminOperationsRouter,
     submissions: adminSubmissionsRouter,
+    policies: adminPoliciesRouter,
     users: adminProcedure.query(() => db.listUsersForAdmin()),
     products: adminProcedure.input(z.object({
       afterId: z.string().min(1).max(64).optional(),
