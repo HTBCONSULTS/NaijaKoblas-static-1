@@ -18,6 +18,7 @@ export type Product = {
   color?: "Brown" | "Tan" | "Black" | "Olive" | "Rust" | "Sand";
   inventoryCount?: number;
   storeId?: number;
+  verifiedArtisan?: boolean;
 }
 
 export type CartLine = { productId: string; quantity: number; size: string };
@@ -208,6 +209,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       color: "Brown",
       inventoryCount: product.inventoryCount,
       storeId: product.storeId,
+      verifiedArtisan: product.verifiedArtisan,
     };
   }), [catalogQuery.data]);
   const [cart, setCart] = useState<CartLine[]>(() => {

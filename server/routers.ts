@@ -14,6 +14,7 @@ import { adminOperationsRouter } from "./admin/operations";
 import { adminSubmissionsRouter, publicSubmissionsRouter } from "./publicSubmissions";
 import { adminPoliciesRouter, artisanRouter, publicPoliciesRouter, staffArtisanProcedures } from "./artisanRouter";
 import { sendEmail } from "./_core/email";
+import { adminFinanceRouter, sellerFinanceProcedures } from "./finance";
 
 const reviewInput = z.object({
   applicationId: z.number().int().positive(),
@@ -300,6 +301,7 @@ export const appRouter = router({
       return image;
     }),
     orders: sellerProcedure.query(({ ctx }) => db.listOrdersForSeller(ctx.user.id)),
+    ...sellerFinanceProcedures,
     fulfillmentOrders: protectedProcedure.query(async ({ ctx }) => {
       await assertSellerFulfillmentAccess(ctx.user);
       return db.listOrdersForSeller(ctx.user.id);
@@ -383,6 +385,7 @@ export const appRouter = router({
     operations: adminOperationsRouter,
     submissions: adminSubmissionsRouter,
     policies: adminPoliciesRouter,
+    finance: adminFinanceRouter,
     users: adminProcedure.query(() => db.listUsersForAdmin()),
     products: adminProcedure.input(z.object({
       afterId: z.string().min(1).max(64).optional(),

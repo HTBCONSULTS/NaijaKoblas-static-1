@@ -33,6 +33,7 @@ const sections = [
   { label: "Overview", href: "/seller", icon: LayoutDashboard },
   { label: "Products", href: "/seller/products", icon: Boxes },
   { label: "Orders", href: "/seller/orders", icon: Truck },
+  { label: "Earnings", href: "/seller/earnings", icon: Wallet },
   { label: "Store settings", href: "/seller/settings", icon: Settings },
 ] as const;
 
@@ -91,6 +92,7 @@ export function SellerWorkspacePage() {
   let content: ReactNode;
   if (path === "/seller/products") content = <ProductsSection data={data} onChanged={refresh} />;
   else if (path === "/seller/orders") content = <OrdersSection orders={data.orders} onChanged={refresh} />;
+  else if (path === "/seller/earnings") content = <EarningsSection />;
   else if (path === "/seller/settings") content = <SettingsSection data={data} onChanged={refresh} />;
   else content = <OverviewSection data={data} />;
 
@@ -266,6 +268,37 @@ function ProductsSection({ data, onChanged }: { data: Dashboard; onChanged: (mes
 
     {visible.length ? <div className="seller-product-list">{visible.map(product => <SellerProductCard key={product.id} product={product} storeActive={Boolean(data.store?.isActive)} onChanged={onChanged} />)}</div>
       : <div className="admin-products-state"><PackageCheck size={22} /><h3>{products.length ? "Nothing in this view" : "No listings yet"}</h3><p>{products.length ? "Try another filter above." : "Create your first draft to start selling."}</p></div>}
+  </section>;
+}
+
+const settlementLabels: Record<string, string> = {
+  pending_eligibility: "Awaiting eligibility", eligible: "Ready to pay out", on_hold: "On hold", processing: "Payout in progress",
+  settled: "Paid out", failed: "Payout failed", reversed: "Reversed",
+};
+
+/** Seller earnings (PAY-09, US-PAY-03): gross sales, marketplace commission and net, per paid order line. */
+function EarningsSection() {
+  const earnings = trpc.seller.earnings.useQuery(undefined, { retry: false });
+  if (earnings.isLoading) return <p className="portal-loading-copy">Loading earnings…</p>;
+  if (earnings.error || !earnings.data) return <p className="portal-error">Earnings are temporarily unavailable.</p>;
+  const { totals, entries } = earnings.data;
+  return <section className="admin-ops-page">
+    <div className="seller-welcome"><div><span className="eyebrow">Paid orders only</span><h2>Earnings</h2>
+      <p>Each paid order line records the sale amount, NaijaKoblas commission at the rate in force when the customer ordered, and what you earn. Payouts to your bank account are arranged by NaijaKoblas; the status of each line shows where it is.</p></div></div>
+    <div className="admin-ops-stat-grid">
+      <StatCard icon={<ShoppingBag size={18} />} label="Gross sales" value={money(totals.grossKobo / 100)} hint="Product value of paid orders (shipping excluded)" />
+      <StatCard icon={<Wallet size={18} />} label="Commission" value={money(totals.commissionKobo / 100)} hint="NaijaKoblas marketplace commission" />
+      <StatCard icon={<PackageCheck size={18} />} label="Your earnings" value={money(totals.netKobo / 100)} hint="Gross sales minus commission" />
+      <StatCard icon={<Clock3 size={18} />} label="Paid out" value={money((totals.byStatus.settled ?? 0) / 100)} hint="Already sent to your account" />
+    </div>
+    <p className="portal-note">Payment processing fees are not deducted from these figures.</p>
+    {entries.length ? <div className="portal-list">{entries.map(entry => <article className="portal-row" key={entry.id}><div>
+      <span className={`status-label status-label--${entry.settlementStatus === "settled" ? "approved" : "pending"}`}>{settlementLabels[entry.settlementStatus] ?? entry.settlementStatus}</span>
+      <h3>{entry.itemName} × {entry.quantity}</h3>
+      <p>Order {entry.orderReference} · {new Intl.DateTimeFormat("en-NG", { dateStyle: "medium" }).format(new Date(entry.createdAt))}</p>
+      <small>Sale {money(entry.grossKobo / 100)} · commission {money(entry.commissionKobo / 100)} · you earn <strong>{money(entry.amountKobo / 100)}</strong></small>
+    </div></article>)}</div>
+      : <div className="portal-card portal-empty"><Wallet size={24} /><h3>No earnings yet</h3><p>Earnings appear here when a customer's payment for one of your products is confirmed.</p></div>}
   </section>;
 }
 

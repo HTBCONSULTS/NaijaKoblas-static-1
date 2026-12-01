@@ -5,6 +5,7 @@ import { useStore, type Product, money } from "@/store";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { NotificationBell } from "./NotificationBell";
+import { VerifiedArtisanBadge } from "./VerifiedArtisanBadge";
 import { trpc } from "@/lib/trpc";
 
 /** The five storefront collections, shared by the header menu, home page and catalog chips. */
@@ -186,7 +187,7 @@ export function ProductCard({ product }: { product: Product }) {
     <div className="product-image-wrap"><Link href={`/products/${product.id}`} className="product-image-link"><img src={product.image} alt={product.name} /></Link><button className={`wishlist-button ${saved ? "saved" : ""}`} onClick={() => toggleWishlist(product.id)} aria-label={saved ? "Remove from wishlist" : "Add to wishlist"}><Heart size={17} fill={saved ? "currentColor" : "none"} /></button></div>
     <div className="nk-card-body">
       <Link href={`/products/${product.id}`} className="product-name">{product.name}</Link>
-      <span className="product-maker">{product.category} · {product.storeId ? <Link href={`/store/${product.storeId}`}>{product.maker}</Link> : product.maker}</span>
+      <span className="product-maker">{product.category} · {product.storeId ? <Link href={`/store/${product.storeId}`}>{product.maker}</Link> : product.maker}{product.verifiedArtisan && <> <VerifiedArtisanBadge compact /></>}</span>
       <div className="nk-card-foot"><strong>{money(product.price)}</strong><button type="button" className="nk-cart-button" onClick={() => addToCart(product.id)} aria-label={`Add ${product.name} to cart`}><ShoppingCart size={17} /></button></div>
     </div>
   </article>;

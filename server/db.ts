@@ -6,6 +6,9 @@ import {
   accountAuditEvents,
   adminBootstrap,
   artisanProfiles,
+  commissionRules,
+  orderItemCommissions,
+  sellerLedgerEntries,
   policyAcceptances,
   policyVersions,
   customerProfiles,
@@ -35,6 +38,11 @@ import type { PaymentProvider } from "./payments/provider";
 import { canTransitionFulfillment, deriveFulfillmentOrderStatus, type FulfillmentStatus } from "./commerce/fulfillment";
 import { checkoutFingerprint } from "./commerce/idempotency";
 import { calculateCheckoutAmounts } from "./commerce/pricing";
+import { splitLineEarnings } from "./commerce/commission";
+
+/** Approved under the verification process (submitted artisan file), not merely an approved legacy one-click seller. */
+const verifiedArtisanSql = sql<boolean>`EXISTS (SELECT 1 FROM "sellerApplications" sa JOIN "artisanProfiles" ap ON ap."applicationId" = sa."id"
+  WHERE sa."userId" = ${sellerStores.userId} AND sa."status" = 'approved' AND ap."submittedAt" IS NOT NULL)`;
 import { hasPrimaryProductImage, MAX_PRODUCT_IMAGES_PER_LISTING } from "./commerce/product-upload";
 import { notificationEventKey } from "./commerce/notifications";
 import { changesReviewedContent, nextReviewStatus } from "./commerce/listing-review";
@@ -1143,6 +1151,7 @@ export async function listPublicSellerProducts() {
     maker: sellerStores.displayName,
     city: sellerStores.city,
     storeId: sellerStores.id,
+    verifiedArtisan: verifiedArtisanSql,
   })
     .from(sellerProducts).innerJoin(sellerStores, eq(sellerProducts.sellerUserId, sellerStores.userId))
     .innerJoin(sellerProductReviews, eq(sellerProductReviews.productId, sellerProducts.id))
@@ -1169,6 +1178,7 @@ export async function getPublicStore(storeId: number) {
     description: sellerStores.description,
     createdAt: sellerStores.createdAt,
     accentColor: sellerDashboardSettings.accentColor,
+    verifiedArtisan: verifiedArtisanSql,
   }).from(sellerStores)
     .leftJoin(sellerDashboardSettings, eq(sellerDashboardSettings.userId, sellerStores.userId))
     .where(and(eq(sellerStores.id, storeId), eq(sellerStores.isActive, true))).limit(1);
@@ -1294,7 +1304,7 @@ export async function createPendingOrder(customerUserId: number, input: CreateOr
       totalKobo,
     }).returning();
     const order = orderResult[0]!;
-    await tx.insert(orderItems).values(orderLines.map(({ line, product, store, lineTotalKobo }) => ({
+    const insertedItems = await tx.insert(orderItems).values(orderLines.map(({ line, product, store, lineTotalKobo }) => ({
       orderId: order.id,
       productId: product.id,
       sellerUserId: product.sellerUserId,
@@ -1304,6 +1314,14 @@ export async function createPendingOrder(customerUserId: number, input: CreateOr
       quantity: line.quantity,
       size: line.size,
       lineTotalKobo,
+    }))).returning({ id: orderItems.id, lineTotalKobo: orderItems.lineTotalKobo });
+    // Commission is fixed at purchase time; a later rate change never alters this order.
+    const rule = (await tx.select().from(commissionRules).orderBy(desc(commissionRules.id)).limit(1))[0];
+    await tx.insert(orderItemCommissions).values(insertedItems.map(item => ({
+      orderItemId: item.id,
+      commissionRuleId: rule?.id ?? null,
+      rateBps: rule?.rateBps ?? 0,
+      ...splitLineEarnings(item.lineTotalKobo, rule?.rateBps ?? 0),
     })));
     // paymentTransactions.provider is a baseline enum that only lists "paystack"; the
     // stripeCheckoutSessions row is what marks a payment as collected by Stripe.
@@ -1480,9 +1498,23 @@ export async function markPaymentSucceeded(input: {
         source: input.actorUserId ? "admin_reconciliation" : "provider_verification",
       },
     });
-    const orderLines = await tx.select({ sellerUserId: orderItems.sellerUserId }).from(orderItems)
+    const orderLines = await tx.select({ item: orderItems, commission: orderItemCommissions }).from(orderItems)
+      .leftJoin(orderItemCommissions, eq(orderItemCommissions.orderItemId, orderItems.id))
       .where(eq(orderItems.orderId, record.order.id));
-    const sellerUserIds = [...new Set(orderLines.map(line => line.sellerUserId))];
+    // Seller earnings exist only once payment is verified; orders created before commission existed earn 0% commission.
+    await tx.insert(sellerLedgerEntries).values(orderLines.map(({ item, commission }) => {
+      const split = commission ?? splitLineEarnings(item.lineTotalKobo, 0);
+      return {
+        sellerUserId: item.sellerUserId,
+        orderId: record.order.id,
+        orderItemId: item.id,
+        entryType: "sale",
+        grossKobo: split.grossKobo,
+        commissionKobo: split.commissionKobo,
+        amountKobo: split.sellerEarningsKobo,
+      };
+    })).onConflictDoNothing();
+    const sellerUserIds = [...new Set(orderLines.map(line => line.item.sellerUserId))];
     await tx.insert(userNotifications).values([
       {
         recipientUserId: record.order.customerUserId,
