@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { trpc } from "@/lib/trpc";
 import { money } from "@/store";
+import { PayoutsPanel, ReconciliationPanel, RefundPanel } from "./FinanceOperations";
 
 const settlementLabels: Record<string, string> = {
   pending_eligibility: "Awaiting eligibility", eligible: "Ready to pay out", on_hold: "On hold", processing: "Payout in progress",
@@ -61,5 +62,8 @@ export function AdminFinancePage() {
       <small>Sale {money(entry.grossKobo / 100)} · commission {money(entry.commissionKobo / 100)} · seller earns {money(entry.amountKobo / 100)}</small>
     </div></article>)}</div>
       : <p className="portal-note">No paid order lines yet.</p>}
+    <PayoutsPanel />
+    <RefundPanel />
+    <ReconciliationPanel />
   </section>;
 }

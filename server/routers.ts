@@ -15,6 +15,8 @@ import { adminSubmissionsRouter, publicSubmissionsRouter } from "./publicSubmiss
 import { adminPoliciesRouter, artisanRouter, publicPoliciesRouter, staffArtisanProcedures } from "./artisanRouter";
 import { sendEmail } from "./_core/email";
 import { adminFinanceRouter, sellerFinanceProcedures } from "./finance";
+import { reconcilePendingPayment, ReconcileError } from "./payments/reconcile";
+import { sellerSettlementProcedures } from "./settlements";
 
 const reviewInput = z.object({
   applicationId: z.number().int().positive(),
@@ -302,6 +304,7 @@ export const appRouter = router({
     }),
     orders: sellerProcedure.query(({ ctx }) => db.listOrdersForSeller(ctx.user.id)),
     ...sellerFinanceProcedures,
+    ...sellerSettlementProcedures,
     fulfillmentOrders: protectedProcedure.query(async ({ ctx }) => {
       await assertSellerFulfillmentAccess(ctx.user);
       return db.listOrdersForSeller(ctx.user.id);
@@ -403,59 +406,12 @@ export const appRouter = router({
       limit: z.number().int().min(1).max(100).optional(),
     }).optional()).query(({ input }) => db.listPendingPaymentsForAdmin(input ?? {})),
     reconcilePayment: adminProcedure.input(z.object({ reference: z.string().min(8).max(64) })).mutation(async ({ ctx, input }) => {
-      const record = await db.getPaymentByReference(input.reference);
-      if (!record) throw new TRPCError({ code: "NOT_FOUND", message: "Payment reference was not found." });
-      if (record.payment.status === "succeeded" && ["paid", "partially_fulfilled", "fulfilled"].includes(record.order.status)) {
-        return { status: "paid" as const, orderReference: record.order.reference };
-      }
-      if (record.payment.status === "failed") return { status: "failed" as const, orderReference: record.order.reference };
-      if (record.payment.status !== "pending" || record.order.status !== "pending_payment") {
-        throw new TRPCError({ code: "CONFLICT", message: "This payment is no longer pending and needs manual review." });
-      }
-
-      const { provider, stripeSessionId } = db.paymentProviderOf(record);
-      const label = PAYMENT_PROVIDER_LABELS[provider];
-      let check;
       try {
-        check = await checkProviderPayment({ reference: record.payment.reference, provider, stripeSessionId });
-      } catch {
-        throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${label} status could not be retrieved. No payment or inventory state was changed.` });
+        return await reconcilePendingPayment(input.reference, ctx.user.id);
+      } catch (error) {
+        if (error instanceof ReconcileError) throw new TRPCError({ code: error.code, message: error.message });
+        throw error;
       }
-      const outcome = check.outcome;
-      if (outcome === "mismatch") {
-        throw new TRPCError({ code: "CONFLICT", message: `${label} reference, amount or NGN currency does not match. No state was changed; escalate this payment for review.` });
-      }
-      if (check.outcome === "success") {
-        const result = await db.markPaymentSucceeded({
-          reference: record.payment.reference,
-          amountKobo: check.amountKobo,
-          currency: check.currency,
-          providerTransactionId: check.providerTransactionId,
-          actorUserId: ctx.user.id,
-        });
-        if (!result.success) {
-          const current = await db.getPaymentByReference(record.payment.reference);
-          if (current?.payment.status === "succeeded" && ["paid", "partially_fulfilled", "fulfilled"].includes(current.order.status)) {
-            return { status: "paid" as const, orderReference: record.order.reference };
-          }
-          if (current?.payment.status === "failed") return { status: "failed" as const, orderReference: record.order.reference };
-          throw new TRPCError({ code: "CONFLICT", message: "Payment could not be reconciled automatically; review the audit trail." });
-        }
-        return { status: "paid" as const, orderReference: record.order.reference };
-      }
-      if (outcome === "failed") {
-        const released = await db.markPaymentFailed(record.payment.reference, ctx.user.id);
-        if (!released) {
-          const current = await db.getPaymentByReference(record.payment.reference);
-          if (current?.payment.status === "succeeded" && ["paid", "partially_fulfilled", "fulfilled"].includes(current.order.status)) {
-            return { status: "paid" as const, orderReference: record.order.reference };
-          }
-          if (current?.payment.status === "failed") return { status: "failed" as const, orderReference: record.order.reference };
-          throw new TRPCError({ code: "CONFLICT", message: "Payment changed while reconciliation was running. Refresh and inspect the order." });
-        }
-        return { status: "failed" as const, orderReference: record.order.reference };
-      }
-      return { status: "pending" as const, orderReference: record.order.reference };
     }),
     setStaffAccess: adminProcedure.input(z.object({ userId: z.number().int().positive(), grant: z.boolean() })).mutation(async ({ ctx, input }) => {
       const result = await db.changeStaffAccess({ actorUserId: ctx.user.id, targetUserId: input.userId, grant: input.grant });

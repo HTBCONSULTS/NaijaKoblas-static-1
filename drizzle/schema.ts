@@ -457,6 +457,7 @@ export const sellerLedgerEntries = pgTable("sellerLedgerEntries", {
   commissionKobo: integer("commissionKobo").notNull(),
   amountKobo: integer("amountKobo").notNull(),
   settlementStatus: varchar("settlementStatus", { length: 24 }).default("pending_eligibility").notNull(),
+  payoutId: integer("payoutId"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, table => ({
@@ -467,6 +468,61 @@ export const sellerLedgerEntries = pgTable("sellerLedgerEntries", {
   sellerCreatedIdx: index("sellerLedgerEntries_seller_createdAt_idx").on(table.sellerUserId, table.createdAt),
   knownType: check("sellerLedgerEntries_type", sql`${table.entryType} IN ('sale')`),
   knownSettlement: check("sellerLedgerEntries_settlement", sql`${table.settlementStatus} IN ('pending_eligibility', 'eligible', 'on_hold', 'processing', 'settled', 'failed', 'reversed')`),
+}));
+
+/** A seller's settlement account, verified by the payment provider's account-name lookup (PAY-06). */
+export const sellerBankAccounts = pgTable("sellerBankAccounts", {
+  userId: integer("userId").primaryKey(),
+  bankCode: varchar("bankCode", { length: 16 }).notNull(),
+  bankName: varchar("bankName", { length: 120 }).notNull(),
+  accountNumber: varchar("accountNumber", { length: 10 }).notNull(),
+  accountName: varchar("accountName", { length: 160 }).notNull(),
+  recipientCode: varchar("recipientCode", { length: 64 }),
+  verifiedAt: timestamp("verifiedAt", { withTimezone: true, mode: "date" }).notNull(),
+  updatedAt: updatedAt(),
+}, table => ({
+  userFk: foreignKey({ name: "sellerBankAccounts_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("cascade"),
+  nubanFormat: check("sellerBankAccounts_nuban", sql`${table.accountNumber} ~ '^[0-9]{10}$'`),
+}));
+
+/** One payout to a seller covering a set of eligible ledger entries (settled manually until automated transfers). */
+export const payouts = pgTable("payouts", {
+  id: serial("id").primaryKey(),
+  sellerUserId: integer("sellerUserId").notNull(),
+  amountKobo: integer("amountKobo").notNull(),
+  transferReference: varchar("transferReference", { length: 120 }).notNull(),
+  bankSnapshot: varchar("bankSnapshot", { length: 300 }).notNull(),
+  createdByUserId: integer("createdByUserId"),
+  createdAt: createdAt(),
+}, table => ({
+  sellerFk: foreignKey({ name: "payouts_seller_fk", columns: [table.sellerUserId], foreignColumns: [users.id] }).onDelete("restrict"),
+  creatorFk: foreignKey({ name: "payouts_creator_fk", columns: [table.createdByUserId], foreignColumns: [users.id] }).onDelete("set null"),
+  positive: check("payouts_positive_amount", sql`${table.amountKobo} > 0`),
+}));
+
+export const refundStatuses = ["pending", "processing", "succeeded", "failed"] as const;
+
+/** Full or partial refunds against the original payment (PAY-10, US-PAY-06). */
+export const refunds = pgTable("refunds", {
+  id: serial("id").primaryKey(),
+  orderId: integer("orderId").notNull(),
+  paymentTransactionId: integer("paymentTransactionId").notNull(),
+  orderItemId: integer("orderItemId"),
+  amountKobo: integer("amountKobo").notNull(),
+  reason: text("reason").notNull(),
+  status: varchar("status", { length: 16 }).default("pending").notNull(),
+  providerRefundId: varchar("providerRefundId", { length: 80 }),
+  createdByUserId: integer("createdByUserId"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, table => ({
+  orderFk: foreignKey({ name: "refunds_order_fk", columns: [table.orderId], foreignColumns: [orders.id] }).onDelete("restrict"),
+  paymentFk: foreignKey({ name: "refunds_payment_fk", columns: [table.paymentTransactionId], foreignColumns: [paymentTransactions.id] }).onDelete("restrict"),
+  itemFk: foreignKey({ name: "refunds_item_fk", columns: [table.orderItemId], foreignColumns: [orderItems.id] }).onDelete("restrict"),
+  creatorFk: foreignKey({ name: "refunds_creator_fk", columns: [table.createdByUserId], foreignColumns: [users.id] }).onDelete("set null"),
+  orderIdx: index("refunds_order_idx").on(table.orderId),
+  positive: check("refunds_positive_amount", sql`${table.amountKobo} > 0`),
+  knownStatus: check("refunds_status", sql`${table.status} IN ('pending', 'processing', 'succeeded', 'failed')`),
 }));
 
 export type AccountRole = (typeof accountRoles)[number];
