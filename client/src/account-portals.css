@@ -275,3 +275,8 @@ html:not(.dark) .account-summary { background: var(--ref-deep); }
 /* Customer order tracking */
 .tracking-timeline { margin: 10px 0 0; padding-left: 18px; color: var(--ref-muted); font-size: 13px; line-height: 1.7; }
 .tracking-timeline strong { color: var(--ref-text); }
+
+/* Policies and checkout terms */
+.policy-body { white-space: pre-wrap; max-width: 75ch; line-height: 1.75; }
+.checkout-terms { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; font-size: 13px; line-height: 1.5; }
+.checkout-terms input { margin-top: 3px; }

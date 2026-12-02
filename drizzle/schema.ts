@@ -574,6 +574,74 @@ export const orderDeliveryDetails = pgTable("orderDeliveryDetails", {
   customerIdx: index("orderDeliveryDetails_customer_idx").on(table.customerUserId),
 }));
 
+export const caseTypes = ["return", "refund", "delivery_problem", "failed_delivery", "complaint", "prohibited_item", "chargeback"] as const;
+export const caseStatuses = ["open", "awaiting_artisan", "awaiting_customer", "under_review", "resolved", "closed"] as const;
+export const caseOutcomes = ["refund", "partial_refund", "replacement", "repair", "return_shipment", "listing_removed", "no_action", "other"] as const;
+
+/** Returns, complaints, delivery problems, prohibited-item reports and chargebacks (POL-07..11, LOG-11/12, PAY-12). */
+export const supportCases = pgTable("supportCases", {
+  id: serial("id").primaryKey(),
+  type: varchar("type", { length: 24 }).notNull(),
+  status: varchar("status", { length: 24 }).default("open").notNull(),
+  subject: varchar("subject", { length: 180 }).notNull(),
+  orderId: integer("orderId"),
+  orderItemId: integer("orderItemId"),
+  productId: varchar("productId", { length: 64 }),
+  reporterUserId: integer("reporterUserId"),
+  sellerUserId: integer("sellerUserId"),
+  assignedToUserId: integer("assignedToUserId"),
+  outcome: varchar("outcome", { length: 24 }),
+  resolutionNote: text("resolutionNote"),
+  externalReference: varchar("externalReference", { length: 120 }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  resolvedAt: timestamp("resolvedAt", { withTimezone: true, mode: "date" }),
+}, table => ({
+  orderFk: foreignKey({ name: "supportCases_order_fk", columns: [table.orderId], foreignColumns: [orders.id] }).onDelete("restrict"),
+  itemFk: foreignKey({ name: "supportCases_item_fk", columns: [table.orderItemId], foreignColumns: [orderItems.id] }).onDelete("restrict"),
+  productFk: foreignKey({ name: "supportCases_product_fk", columns: [table.productId], foreignColumns: [sellerProducts.id] }).onDelete("set null"),
+  reporterFk: foreignKey({ name: "supportCases_reporter_fk", columns: [table.reporterUserId], foreignColumns: [users.id] }).onDelete("set null"),
+  sellerFk: foreignKey({ name: "supportCases_seller_fk", columns: [table.sellerUserId], foreignColumns: [users.id] }).onDelete("set null"),
+  assigneeFk: foreignKey({ name: "supportCases_assignee_fk", columns: [table.assignedToUserId], foreignColumns: [users.id] }).onDelete("set null"),
+  statusIdx: index("supportCases_status_updatedAt_idx").on(table.status, table.updatedAt),
+  reporterIdx: index("supportCases_reporter_idx").on(table.reporterUserId),
+  sellerIdx: index("supportCases_seller_idx").on(table.sellerUserId),
+  externalUnique: uniqueIndex("supportCases_external_unique").on(table.type, table.externalReference).where(sql`${table.externalReference} IS NOT NULL`),
+  knownType: check("supportCases_type", sql`${table.type} IN ('return', 'refund', 'delivery_problem', 'failed_delivery', 'complaint', 'prohibited_item', 'chargeback')`),
+  knownStatus: check("supportCases_status", sql`${table.status} IN ('open', 'awaiting_artisan', 'awaiting_customer', 'under_review', 'resolved', 'closed')`),
+}));
+
+/** Case history: every message and status change, with who wrote it. Internal notes are staff-only. */
+export const caseMessages = pgTable("caseMessages", {
+  id: serial("id").primaryKey(),
+  caseId: integer("caseId").notNull(),
+  authorUserId: integer("authorUserId"),
+  authorRole: varchar("authorRole", { length: 16 }).notNull(),
+  body: text("body").notNull(),
+  internal: boolean("internal").default(false).notNull(),
+  createdAt: createdAt(),
+}, table => ({
+  caseFk: foreignKey({ name: "caseMessages_case_fk", columns: [table.caseId], foreignColumns: [supportCases.id] }).onDelete("cascade"),
+  authorFk: foreignKey({ name: "caseMessages_author_fk", columns: [table.authorUserId], foreignColumns: [users.id] }).onDelete("set null"),
+  caseCreatedIdx: index("caseMessages_case_createdAt_idx").on(table.caseId, table.createdAt),
+}));
+
+/** Private photo evidence on a case (Cloudinary type "private"; short-lived signed links only). */
+export const caseAttachments = pgTable("caseAttachments", {
+  id: serial("id").primaryKey(),
+  caseId: integer("caseId").notNull(),
+  uploadedByUserId: integer("uploadedByUserId"),
+  publicId: varchar("publicId", { length: 255 }).notNull(),
+  format: varchar("format", { length: 8 }).notNull(),
+  createdAt: createdAt(),
+}, table => ({
+  caseFk: foreignKey({ name: "caseAttachments_case_fk", columns: [table.caseId], foreignColumns: [supportCases.id] }).onDelete("cascade"),
+  uploaderFk: foreignKey({ name: "caseAttachments_uploader_fk", columns: [table.uploadedByUserId], foreignColumns: [users.id] }).onDelete("set null"),
+  publicIdUnique: uniqueIndex("caseAttachments_publicId_unique").on(table.publicId),
+  caseIdx: index("caseAttachments_case_idx").on(table.caseId),
+}));
+
+export type SupportCase = typeof supportCases.$inferSelect;
 export type ShippingZone = typeof shippingZones.$inferSelect;
 export type AccountRole = (typeof accountRoles)[number];
 export type SettlementStatus = (typeof settlementStatuses)[number];

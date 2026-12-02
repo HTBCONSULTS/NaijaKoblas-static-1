@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Tags,
   UsersRound,
+  LifeBuoy,
   Truck,
   Wallet,
 } from "lucide-react";
@@ -31,6 +32,7 @@ const AdminCustomersPage = lazy(() => import("./admin/OperationsPages").then(mod
 const AdminCategoriesPage = lazy(() => import("./admin/OperationsPages").then(module => ({ default: module.AdminCategoriesPage })));
 const AdminAnalyticsPage = lazy(() => import("./admin/OperationsPages").then(module => ({ default: module.AdminAnalyticsPage })));
 const AdminSettingsPage = lazy(() => import("./admin/OperationsPages").then(module => ({ default: module.AdminSettingsPage })));
+const AdminCasesPage = lazy(() => import("./admin/CasesPage").then(module => ({ default: module.AdminCasesPage })));
 const AdminDeliveryPage = lazy(() => import("./admin/DeliveryPage").then(module => ({ default: module.AdminDeliveryPage })));
 const AdminFinancePage = lazy(() => import("./admin/FinancePage").then(module => ({ default: module.AdminFinancePage })));
 const AdminPoliciesPage = lazy(() => import("./admin/PoliciesPage").then(module => ({ default: module.AdminPoliciesPage })));
@@ -46,6 +48,7 @@ const sections = [
   { label: "Categories", href: "/admin/categories", icon: Tags },
   { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
   { label: "Settings", href: "/admin/settings", icon: Settings },
+  { label: "Cases", href: "/admin/cases", icon: LifeBuoy },
   { label: "Delivery", href: "/admin/delivery", icon: Truck },
   { label: "Finance", href: "/admin/finance", icon: Wallet },
   { label: "Policies", href: "/admin/policies", icon: FileText },
@@ -210,6 +213,7 @@ export function AdminWorkspacePage() {
   else if (path === "/admin/categories") section = <AdminCategoriesPage />;
   else if (path === "/admin/analytics") section = <AdminAnalyticsPage />;
   else if (path === "/admin/settings") section = <AdminSettingsPage />;
+  else if (path === "/admin/cases") section = <AdminCasesPage />;
   else if (path === "/admin/delivery") section = <AdminDeliveryPage />;
   else if (path === "/admin/finance") section = <AdminFinancePage />;
   else if (path === "/admin/policies") section = <AdminPoliciesPage />;

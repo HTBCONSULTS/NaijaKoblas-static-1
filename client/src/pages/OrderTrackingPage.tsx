@@ -2,6 +2,7 @@ import { Link, useRoute } from "wouter";
 import { ArrowLeft } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { money } from "@/store";
+import { OpenCaseForm } from "./CasePages";
 
 const statusLabels: Record<string, string> = { unfulfilled: "Order received", processing: "Being prepared", shipped: "Shipped", fulfilled: "Delivered" };
 const formatDate = (value: string | Date) => new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -27,7 +28,8 @@ export function OrderTrackingPage() {
           {item.events.map((event, index) => <li key={index}><strong>{statusLabels[event.status] ?? event.status}</strong> · {formatDate(event.createdAt)}{event.trackingNumber ? ` · ${event.carrier ?? "courier"} ${event.trackingNumber}` : ""}</li>)}
         </ol>
       </article>)}</div>
-      <p className="portal-note">Problem with a delivery? <Link href="/contact" className="text-link">Contact us</Link> with your order reference.</p>
+      {tracking.data.paymentStatus === "succeeded" && <div style={{ marginTop: 22 }}><OpenCaseForm orderReference={tracking.data.reference} items={tracking.data.items.map(item => ({ id: item.id, name: item.name, quantity: item.quantity }))} /></div>}
+      <p className="portal-note" style={{ marginTop: 12 }}>See all your cases in <Link href="/account/cases" className="text-link">My cases</Link>.</p>
     </>}
   </section></main>;
 }

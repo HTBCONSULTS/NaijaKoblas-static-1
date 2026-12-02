@@ -6,6 +6,7 @@ import { TRPCError } from "@trpc/server";
 import { verificationEvidenceKinds, type User, type VerificationEvidenceKind } from "../../drizzle/schema";
 import { addVerificationEvidence, getEvidenceUploadTarget } from "../artisanApplications";
 import { MAX_VERIFICATION_EVIDENCE_FILES } from "../commerce/artisan-application";
+import { addCaseAttachment, getCaseUploadTarget } from "../cases";
 import {
   canUploadProductImages,
   detectProductImageFormat,
@@ -437,9 +438,49 @@ function registerVerificationEvidenceRoutes(app: Express) {
     });
 }
 
+/** Photo evidence on a return, complaint or delivery case (US-POL-03): private, one image per request. */
+function registerCaseEvidenceRoutes(app: Express) {
+  app.post("/api/uploads/cases/:caseId/evidence", requireVerifiedMarketplaceUser, requireCloudinaryStorage, rateLimitProductUploads,
+    rejectOversizedMultipartRequest, limitConcurrentProductUploads, parseBackgroundImage,
+    async (req: Request, res: Response) => {
+      const user = (req as AuthenticatedUploadRequest).appUser!;
+      const file = (req as Request & { file?: Express.Multer.File }).file;
+      const caseId = Number(req.params.caseId);
+      let publicId: string | undefined;
+      try {
+        if (!Number.isSafeInteger(caseId) || caseId < 1) {
+          res.status(400).json({ error: "Invalid case." });
+          return;
+        }
+        if (!file || file.size <= 0 || !detectProductImageFormat(file.mimetype, file.buffer)) {
+          res.status(400).json({ error: "Choose a JPEG, PNG or WebP photo." });
+          return;
+        }
+        const target = await getCaseUploadTarget(user, caseId);
+        if (!target.ok) {
+          res.status(target.status).json({ error: target.error });
+          return;
+        }
+        configureCloudinary();
+        const result = await storePrivateEvidence(file.buffer, `naijakoblas/cases/${caseId}`);
+        publicId = result.public_id;
+        if (!publicId || !result.format) throw new Error("Cloudinary metadata was incomplete.");
+        await addCaseAttachment({ caseId, userId: user.id, publicId, format: result.format });
+        res.status(201).json({ url: privateEvidenceUrl(publicId, result.format) });
+      } catch {
+        if (publicId) await removePrivateEvidence(publicId);
+        console.warn("[Uploads] Case evidence upload failed.");
+        res.status(502).json({ error: "The photo could not be saved. Please try again." });
+      } finally {
+        releaseProductUploadSlot(req);
+      }
+    });
+}
+
 export function registerProductUploadRoutes(app: Express) {
   registerDashboardBackgroundRoutes(app);
   registerVerificationEvidenceRoutes(app);
+  registerCaseEvidenceRoutes(app);
   app.post(
     "/api/uploads/products/:productId/images",
     requireVerifiedMarketplaceUser,

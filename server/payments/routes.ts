@@ -44,6 +44,18 @@ export function registerPaymentRoutes(app: Express) {
     }
 
     const event = req.body as StripeEvent;
+    if (event.type === "charge.dispute.created") {
+      const dispute = event.data?.object as { id?: unknown; payment_intent?: unknown; amount?: unknown; reason?: unknown } | undefined;
+      if (typeof dispute?.id === "string" && typeof dispute.payment_intent === "string") {
+        const { openChargebackCase } = await import("../cases");
+        await openChargebackCase({
+          providerTransactionId: dispute.payment_intent, externalReference: `stripe:${dispute.id}`,
+          amountKobo: Number.isSafeInteger(dispute.amount) ? dispute.amount as number : null, reason: typeof dispute.reason === "string" ? dispute.reason : "",
+        }).catch(() => console.warn("[Payments] Could not record a Stripe dispute."));
+      }
+      res.status(200).json({ received: true });
+      return;
+    }
     if (typeof event.type !== "string" || !STRIPE_SESSION_EVENTS.has(event.type)) {
       res.status(200).json({ received: true });
       return;
@@ -101,6 +113,18 @@ export function registerPaymentRoutes(app: Express) {
     }
 
     const event = req.body as PaystackWebhook;
+    if (event.event === "charge.dispute.create") {
+      const dispute = event.data as unknown as { id?: unknown; transaction?: { reference?: unknown }; refund_amount?: unknown; category?: unknown } | undefined;
+      if ((typeof dispute?.id === "string" || typeof dispute?.id === "number") && typeof dispute.transaction?.reference === "string") {
+        const { openChargebackCase } = await import("../cases");
+        await openChargebackCase({
+          paymentReference: dispute.transaction.reference, externalReference: `paystack:${dispute.id}`,
+          amountKobo: Number.isSafeInteger(dispute.refund_amount) ? dispute.refund_amount as number : null, reason: typeof dispute.category === "string" ? dispute.category : "",
+        }).catch(() => console.warn("[Payments] Could not record a Paystack dispute."));
+      }
+      res.status(200).json({ received: true });
+      return;
+    }
     if (event.event !== "charge.success") {
       res.status(200).json({ received: true });
       return;

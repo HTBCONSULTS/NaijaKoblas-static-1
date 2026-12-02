@@ -13,6 +13,7 @@ import { AuthPage } from "./pages/AuthPage";
 import { SellerWorkspacePage } from "./pages/SellerWorkspacePage";
 import { ArtisanApplicationPage } from "./pages/ArtisanApplicationPage";
 import { OrderTrackingPage } from "./pages/OrderTrackingPage";
+import { CaseDetailPage, MyCasesPage } from "./pages/CasePages";
 import { StaffWorkspacePage } from "./pages/StaffWorkspacePage";
 
 const AdminAccessPage = lazy(() => import("./pages/AdminAccessPage").then(module => ({ default: module.AdminAccessPage })));
@@ -42,6 +43,8 @@ function Router() {
     <Route path="/signup" component={() => <AuthPage signup />} />
     <Route path="/waitlist" component={WaitlistPage} />
     <Route path="/account/orders/:reference" component={OrderTrackingPage} />
+    <Route path="/account/cases/:caseId" component={CaseDetailPage} />
+    <Route path="/account/cases" component={MyCasesPage} />
     <Route path="/account" component={AccountPage} />
     <Route path="/seller-fulfillment" component={SuspendedSellerFulfillmentPage} />
     <Route path="/seller/apply" component={ArtisanApplicationPage} />
