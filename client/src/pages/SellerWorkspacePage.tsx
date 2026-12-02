@@ -292,6 +292,7 @@ function EarningsSection() {
       <StatCard icon={<Clock3 size={18} />} label="Paid out" value={money((totals.byStatus.settled ?? 0) / 100)} hint="Already sent to your account" />
     </div>
     <p className="portal-note">Payment processing fees are not deducted from these figures.</p>
+    <BankAccountCard />
     {entries.length ? <div className="portal-list">{entries.map(entry => <article className="portal-row" key={entry.id}><div>
       <span className={`status-label status-label--${entry.settlementStatus === "settled" ? "approved" : "pending"}`}>{settlementLabels[entry.settlementStatus] ?? entry.settlementStatus}</span>
       <h3>{entry.itemName} × {entry.quantity}</h3>
@@ -299,6 +300,36 @@ function EarningsSection() {
       <small>Sale {money(entry.grossKobo / 100)} · commission {money(entry.commissionKobo / 100)} · you earn <strong>{money(entry.amountKobo / 100)}</strong></small>
     </div></article>)}</div>
       : <div className="portal-card portal-empty"><Wallet size={24} /><h3>No earnings yet</h3><p>Earnings appear here when a customer's payment for one of your products is confirmed.</p></div>}
+  </section>;
+}
+
+/** Settlement account (PAY-06): verified with the bank through Paystack; only the last four digits are shown back. */
+function BankAccountCard() {
+  const account = trpc.seller.bankAccount.useQuery(undefined, { retry: false });
+  const banks = trpc.seller.banks.useQuery(undefined, { retry: false, enabled: Boolean(account.data?.available) });
+  const [editing, setEditing] = useState(false);
+  const save = trpc.seller.saveBankAccount.useMutation({ onSuccess: () => { setEditing(false); void account.refetch(); } });
+  if (account.isLoading) return null;
+  const current = account.data?.account;
+  return <section className="portal-card" style={{ minHeight: 0, marginTop: 18 }}>
+    <span>Payout account</span>
+    {current && !editing ? <>
+      <strong>{current.accountName}</strong>
+      <p>{current.bankName} · account ending {current.last4} · verified {new Intl.DateTimeFormat("en-NG", { dateStyle: "medium" }).format(new Date(current.verifiedAt))}</p>
+      {account.data?.available && <button type="button" className="button button--outline" onClick={() => setEditing(true)} style={{ marginTop: 12 }}>Change account</button>}
+    </> : !account.data?.available ? <p>Bank account verification isn't switched on yet. You'll be able to add your payout account here soon.</p>
+      : <form className="form-grid artisan-apply" style={{ width: "100%", marginTop: 10 }} onSubmit={event => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        save.mutate({ bankCode: String(form.get("bankCode") ?? ""), accountNumber: String(form.get("accountNumber") ?? "").replace(/s/g, "") });
+      }}>
+        <label className="form-field"><span>Bank</span><select name="bankCode" required defaultValue=""><option value="" disabled>{banks.isLoading ? "Loading banks…" : "Choose your bank"}</option>{banks.data?.map(bank => <option key={bank.code} value={bank.code}>{bank.name}</option>)}</select></label>
+        <label className="form-field"><span>Account number (NUBAN)</span><input name="accountNumber" required inputMode="numeric" pattern="[0-9]{10}" maxLength={10} placeholder="0123456789" /></label>
+        <div className="form-field--wide"><button className="button button--dark" type="submit" disabled={save.isPending}>{save.isPending ? "Checking with your bank…" : "Verify and save"}</button>
+          {current && <button className="button button--outline" type="button" onClick={() => setEditing(false)} style={{ marginLeft: 8 }}>Cancel</button>}
+          <p className="portal-note">We confirm the account name with your bank. Payouts go only to an account in your or your business's name.</p>
+          {save.error && <p className="portal-error" role="alert">{save.error.message}</p>}</div>
+      </form>}
   </section>;
 }
 

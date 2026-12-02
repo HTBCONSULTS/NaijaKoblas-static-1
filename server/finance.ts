@@ -4,6 +4,7 @@ import { accountAuditEvents, commissionRules, orderItems, orders, sellerLedgerEn
 import { adminProcedure, router, sellerProcedure } from "./_core/trpc";
 import { getDb } from "./db";
 import { MAX_COMMISSION_BPS, summariseLedger } from "./commerce/commission";
+import { adminSettlementProcedures } from "./settlements";
 
 async function requireDb() {
   const database = await getDb();
@@ -66,6 +67,7 @@ export const sellerFinanceProcedures = {
 };
 
 export const adminFinanceRouter = router({
+  ...adminSettlementProcedures,
   overview: adminProcedure.query(() => getFinanceOverview()),
   setCommissionRate: adminProcedure.input(z.object({
     rateBps: z.number().int().min(0).max(MAX_COMMISSION_BPS),
