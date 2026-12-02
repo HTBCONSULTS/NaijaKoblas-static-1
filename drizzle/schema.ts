@@ -642,6 +642,30 @@ export const caseAttachments = pgTable("caseAttachments", {
 }));
 
 export type SupportCase = typeof supportCases.$inferSelect;
+export const dataRequestTypes = ["access", "correction", "deletion", "objection", "other"] as const;
+export const dataRequestStatuses = ["received", "in_progress", "completed", "rejected"] as const;
+
+/** Personal data rights requests (POL-13, US-POL-06), tracked by authorised staff. */
+export const dataRequests = pgTable("dataRequests", {
+  id: serial("id").primaryKey(),
+  userId: integer("userId"),
+  email: varchar("email", { length: 320 }).notNull(),
+  type: varchar("type", { length: 16 }).notNull(),
+  details: text("details").notNull(),
+  status: varchar("status", { length: 16 }).default("received").notNull(),
+  response: text("response"),
+  handledByUserId: integer("handledByUserId"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  completedAt: timestamp("completedAt", { withTimezone: true, mode: "date" }),
+}, table => ({
+  userFk: foreignKey({ name: "dataRequests_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("set null"),
+  handlerFk: foreignKey({ name: "dataRequests_handler_fk", columns: [table.handledByUserId], foreignColumns: [users.id] }).onDelete("set null"),
+  statusIdx: index("dataRequests_status_createdAt_idx").on(table.status, table.createdAt),
+  knownType: check("dataRequests_type", sql`${table.type} IN ('access', 'correction', 'deletion', 'objection', 'other')`),
+  knownStatus: check("dataRequests_status", sql`${table.status} IN ('received', 'in_progress', 'completed', 'rejected')`),
+}));
+
 export type ShippingZone = typeof shippingZones.$inferSelect;
 export type AccountRole = (typeof accountRoles)[number];
 export type SettlementStatus = (typeof settlementStatuses)[number];

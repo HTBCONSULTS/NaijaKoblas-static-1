@@ -6,6 +6,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { NotificationBell } from "./NotificationBell";
 import { VerifiedArtisanBadge } from "./VerifiedArtisanBadge";
+import { CookieConsent, openCookieSettings } from "./CookieConsent";
 import { trpc } from "@/lib/trpc";
 
 /** The five storefront collections, shared by the header menu, home page and catalog chips. */
@@ -151,7 +152,8 @@ export function Footer() {
       <div className="footer-column"><h3>Get Involved</h3>{auth.user?.role === "seller" ? <Link href="/seller">Seller Dashboard</Link> : auth.user?.role === "staff" ? <Link href="/staff">Staff Portal</Link> : auth.user?.role === "admin" ? <Link href="/admin">Admin Console</Link> : <Link href="/vendor">For Makers</Link>}<Link href="/exhibition">Exhibition 2027</Link><Link href="/contact">Partnerships</Link><Link href="/contact">Contact Us</Link></div>
       <div className="footer-column"><h3>Support</h3><Link href="/info/help">Help Centre</Link><Link href="/info/shipping">Orders &amp; Delivery</Link><Link href="/info/returns">Returns &amp; Refunds</Link><Link href="/contact#faq">FAQs</Link></div>
     </div>
-    <div className="container-wide footer-bottom"><span>© 2026 NaijaKoblas. All rights reserved. <Link href="/info/privacy">Privacy Policy</Link> <Link href="/info/terms">Terms of Service</Link></span><em className="nk-footer-tagline">Built from Culture. Crafted with Pride. Worn with Purpose.</em></div>
+    <div className="container-wide footer-bottom"><span>© 2026 NaijaKoblas. All rights reserved. <Link href="/info/privacy">Privacy Policy</Link><button type="button" className="footer-link-button" onClick={openCookieSettings}>Cookie settings</button> <Link href="/info/terms">Terms of Service</Link></span><em className="nk-footer-tagline">Built from Culture. Crafted with Pride. Worn with Purpose.</em></div>
+    <CookieConsent />
   </footer>;
 }
 

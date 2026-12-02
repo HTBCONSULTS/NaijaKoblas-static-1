@@ -21,6 +21,7 @@ import { adminDeliveryProcedures, customerDeliveryProcedures, deliveryProcedures
 import { NIGERIAN_STATES } from "@shared/const";
 import { assertSellerAgreementAccepted, customerCaseProcedures, recordAcceptance, sellerAgreementProcedures, sellerCaseProcedures, staffCaseProcedures } from "./cases";
 import { getCurrentPolicy } from "./artisanApplications";
+import { privacyProcedures, staffPrivacyProcedures } from "./privacy";
 
 const reviewInput = z.object({
   applicationId: z.number().int().positive(),
@@ -416,9 +417,11 @@ NaijaKoblas`,
     }),
     ...staffArtisanProcedures,
     ...staffCaseProcedures,
+    ...staffPrivacyProcedures,
   }),
   artisan: artisanRouter,
   cases: router(customerCaseProcedures),
+  privacy: router(privacyProcedures),
   policies: publicPoliciesRouter,
 
   admin: router({
