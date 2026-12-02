@@ -5,6 +5,7 @@ type CheckoutFingerprintPayload = {
   phone: string;
   address: string;
   city: string;
+  state: string;
   deliveryMethod: "standard" | "express";
   items: Array<{ productId: string; size: string; quantity: number }>;
 };

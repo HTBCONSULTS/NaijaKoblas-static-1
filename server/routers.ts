@@ -17,6 +17,8 @@ import { sendEmail } from "./_core/email";
 import { adminFinanceRouter, sellerFinanceProcedures } from "./finance";
 import { reconcilePendingPayment, ReconcileError } from "./payments/reconcile";
 import { sellerSettlementProcedures } from "./settlements";
+import { adminDeliveryProcedures, customerDeliveryProcedures, deliveryProcedures } from "./delivery";
+import { NIGERIAN_STATES } from "@shared/const";
 
 const reviewInput = z.object({
   applicationId: z.number().int().positive(),
@@ -35,6 +37,7 @@ const profileInput = z.object({
   city: z.string().trim().min(2).max(100),
 });
 const checkoutInput = profileInput.extend({
+  state: z.enum(NIGERIAN_STATES),
   idempotencyKey: z.uuid(),
   deliveryMethod: z.enum(["standard", "express"]),
   items: z.array(z.object({
@@ -97,6 +100,7 @@ export const appRouter = router({
 
   catalog: router({
     list: publicProcedure.query(() => db.listPublicSellerProducts()),
+    ...deliveryProcedures,
     store: publicProcedure.input(z.object({ storeId: z.number().int().positive() })).query(async ({ input }) => {
       const store = await db.getPublicStore(input.storeId);
       if (!store) throw new TRPCError({ code: "NOT_FOUND", message: "This store is not available." });
@@ -137,6 +141,7 @@ export const appRouter = router({
 
   orders: router({
     mine: protectedProcedure.query(({ ctx }) => db.listCustomerOrders(ctx.user.id)),
+    ...customerDeliveryProcedures,
     createCheckout: protectedProcedure.input(checkoutInput).mutation(async ({ ctx, input }) => {
       const provider = activeCheckoutProvider();
       if (!isProviderConfigured(provider)) {
@@ -314,6 +319,10 @@ export const appRouter = router({
       status: z.enum(fulfillmentStatuses),
       carrier: z.string().trim().min(1).max(100).nullable().optional(),
       trackingNumber: z.string().trim().min(1).max(120).nullable().optional(),
+      proofOfDelivery: z.string().trim().min(3).max(300).nullable().optional(),
+    }).refine(input => input.status !== "fulfilled" || Boolean(input.proofOfDelivery), {
+      message: "Record proof of delivery (courier POD reference or who received it) before marking delivered.",
+      path: ["proofOfDelivery"],
     })).mutation(async ({ ctx, input }) => {
       await assertSellerFulfillmentAccess(ctx.user);
       const result = await db.updateSellerOrderItemFulfillment({
@@ -329,6 +338,19 @@ export const appRouter = router({
         throw new TRPCError({
           code: result.reason === "not_found" ? "NOT_FOUND" : "CONFLICT",
           message,
+        });
+      }
+      if (result.statusChanged && input.status !== "unfulfilled") {
+        const label = { processing: "is being prepared", shipped: "has been shipped", fulfilled: "has been delivered" }[input.status];
+        void sendEmail({
+          to: result.customerEmail,
+          subject: `Update on NaijaKoblas order ${result.orderReference}`,
+          text: `${result.item.nameSnapshot} from order ${result.orderReference} ${label}.${result.item.trackingNumber ? `
+Courier: ${result.item.carrier ?? "—"}, tracking ${result.item.trackingNumber}.` : ""}
+
+Track it from your NaijaKoblas account.
+
+NaijaKoblas`,
         });
       }
       return result;
@@ -389,6 +411,7 @@ export const appRouter = router({
     submissions: adminSubmissionsRouter,
     policies: adminPoliciesRouter,
     finance: adminFinanceRouter,
+    delivery: router(adminDeliveryProcedures),
     users: adminProcedure.query(() => db.listUsersForAdmin()),
     products: adminProcedure.input(z.object({
       afterId: z.string().min(1).max(64).optional(),

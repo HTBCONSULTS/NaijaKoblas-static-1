@@ -358,12 +358,13 @@ function OrdersSection({ orders, onChanged }: { orders: OrderLine[]; onChanged: 
         {step && <form className="portal-row-actions seller-fulfil-form" onSubmit={event => {
           event.preventDefault();
           const values = new FormData(event.currentTarget);
-          update.mutate({ orderItemId: item.id, status: step.next, carrier: String(values.get("carrier") ?? "").trim() || undefined, trackingNumber: String(values.get("trackingNumber") ?? "").trim() || undefined });
+          update.mutate({ orderItemId: item.id, status: step.next, carrier: String(values.get("carrier") ?? "").trim() || undefined, trackingNumber: String(values.get("trackingNumber") ?? "").trim() || undefined, proofOfDelivery: step.next === "fulfilled" ? String(values.get("proof") ?? "").trim() || undefined : undefined });
         }}>
           {step.next !== "processing" && <>
             <input name="carrier" aria-label="Carrier" placeholder="Carrier (optional)" defaultValue={item.carrier ?? ""} />
             <input name="trackingNumber" aria-label="Tracking number" placeholder="Tracking number" defaultValue={item.trackingNumber ?? ""} />
           </>}
+          {step.next === "fulfilled" && <input name="proof" required minLength={3} maxLength={300} aria-label="Proof of delivery" placeholder="Proof of delivery: courier POD ref or who received it" />}
           <button className="button button--dark" type="submit" disabled={update.isPending}>{step.label}</button>
         </form>}
       </article>;
