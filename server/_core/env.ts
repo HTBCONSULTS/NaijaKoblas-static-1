@@ -14,7 +14,12 @@ export const ENV = {
   get cloudinaryCloudName() { return process.env.CLOUDINARY_CLOUD_NAME ?? ""; },
   get cloudinaryApiKey() { return process.env.CLOUDINARY_API_KEY ?? ""; },
   get cloudinaryApiSecret() { return process.env.CLOUDINARY_API_SECRET ?? ""; },
-  // Transactional email (Resend). Both must be set; otherwise email is skipped and in-app notifications still work.
+  // Transactional email: EMAIL_FROM plus either SMTP_* (the domain's own mailbox, e.g. cPanel) or RESEND_API_KEY.
+  // Unset, email is skipped and in-app notifications still work.
+  get smtpHost() { return process.env.SMTP_HOST ?? ""; },
+  get smtpPort() { return Number(process.env.SMTP_PORT ?? 465) || 465; },
+  get smtpUser() { return process.env.SMTP_USER ?? ""; },
+  get smtpPass() { return process.env.SMTP_PASS ?? ""; },
   get resendApiKey() { return process.env.RESEND_API_KEY ?? ""; },
   get emailFrom() { return process.env.EMAIL_FROM ?? ""; },
   get isProduction() { return process.env.NODE_ENV === "production"; },
