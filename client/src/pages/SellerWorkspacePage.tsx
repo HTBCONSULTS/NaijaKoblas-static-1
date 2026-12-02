@@ -17,6 +17,7 @@ import {
   Sun,
   Truck,
   Wallet,
+  LifeBuoy,
 } from "lucide-react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../server/routers";
@@ -34,6 +35,7 @@ const sections = [
   { label: "Products", href: "/seller/products", icon: Boxes },
   { label: "Orders", href: "/seller/orders", icon: Truck },
   { label: "Earnings", href: "/seller/earnings", icon: Wallet },
+  { label: "Cases", href: "/seller/cases", icon: LifeBuoy },
   { label: "Store settings", href: "/seller/settings", icon: Settings },
 ] as const;
 
@@ -93,6 +95,7 @@ export function SellerWorkspacePage() {
   if (path === "/seller/products") content = <ProductsSection data={data} onChanged={refresh} />;
   else if (path === "/seller/orders") content = <OrdersSection orders={data.orders} onChanged={refresh} />;
   else if (path === "/seller/earnings") content = <EarningsSection />;
+  else if (path === "/seller/cases") content = <CasesSection />;
   else if (path === "/seller/settings") content = <SettingsSection data={data} onChanged={refresh} />;
   else content = <OverviewSection data={data} />;
 
@@ -130,6 +133,7 @@ export function SellerWorkspacePage() {
         <div className="admin-page-content">
           {!data.store?.isActive && <p className="portal-error" role="alert">Your store is inactive, so new listings can't be submitted. Contact NaijaKoblas support.</p>}
           {notice && <p className="form-success seller-notice" role="status">{notice}</p>}
+          <AgreementBanner />
           {content}
         </div>
       </div>
@@ -331,6 +335,35 @@ function BankAccountCard() {
           {save.error && <p className="portal-error" role="alert">{save.error.message}</p>}</div>
       </form>}
   </section>;
+}
+
+/** Returns, refunds and delivery problems about this artisan's items (artisan response, US-POL-04). */
+function CasesSection() {
+  const cases = trpc.seller.cases.useQuery(undefined, { retry: false });
+  return <section className="admin-ops-page">
+    <div className="seller-welcome"><div><span className="eyebrow">Customer cases</span><h2>Cases</h2><p>When a customer reports a problem with one of your items, NaijaKoblas opens a case. Reply with your side and any photos; our team decides the outcome.</p></div></div>
+    {cases.isLoading ? <p className="portal-loading-copy">Loading…</p> : cases.error ? <p className="portal-error">Cases are unavailable.</p>
+      : cases.data?.length ? <div className="portal-list">{cases.data.map(row => <article className="portal-row" key={row.id}><div>
+        <span className={`status-label status-label--${row.status === "awaiting_artisan" ? "rejected" : row.status === "resolved" || row.status === "closed" ? "approved" : "pending"}`}>{row.status === "awaiting_artisan" ? "Your reply needed" : row.status.replaceAll("_", " ")}</span>
+        <h3>{row.subject}</h3><p>{row.reference} · {row.typeLabel}</p></div>
+        <div className="portal-row-actions"><Link className="button button--outline" href={`/account/cases/${row.id}`}>Open</Link></div></article>)}</div>
+      : <div className="portal-card portal-empty"><LifeBuoy size={24} /><h3>No cases</h3><p>Nothing needs your attention.</p></div>}
+  </section>;
+}
+
+/** A newer seller agreement must be accepted before listings can change (POL-06, US-POL-02). */
+function AgreementBanner() {
+  const status = trpc.seller.agreementStatus.useQuery(undefined, { retry: false });
+  const accept = trpc.seller.acceptAgreement.useMutation({ onSuccess: () => void status.refetch() });
+  if (!status.data?.current || status.data.accepted) return null;
+  const current = status.data.current;
+  return <div className="portal-callout artisan-apply__request" role="alert" style={{ display: "block", marginBottom: 18 }}>
+    <strong>Please review the updated {current.title} (version {current.version}).</strong>
+    <details className="artisan-agreement" style={{ margin: "10px 0" }}><summary>Read the agreement</summary><div>{current.body}</div></details>
+    <button className="button button--dark" type="button" disabled={accept.isPending} onClick={() => accept.mutate({ versionId: current.id })}>I accept version {current.version}</button>
+    <p className="portal-note">You can't add or change listings until you accept it.</p>
+    {accept.error && <p className="portal-error">{accept.error.message}</p>}
+  </div>;
 }
 
 function OrdersSection({ orders, onChanged }: { orders: OrderLine[]; onChanged: (message?: string) => void }) {

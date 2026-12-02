@@ -19,6 +19,8 @@ import { reconcilePendingPayment, ReconcileError } from "./payments/reconcile";
 import { sellerSettlementProcedures } from "./settlements";
 import { adminDeliveryProcedures, customerDeliveryProcedures, deliveryProcedures } from "./delivery";
 import { NIGERIAN_STATES } from "@shared/const";
+import { assertSellerAgreementAccepted, customerCaseProcedures, recordAcceptance, sellerAgreementProcedures, sellerCaseProcedures, staffCaseProcedures } from "./cases";
+import { getCurrentPolicy } from "./artisanApplications";
 
 const reviewInput = z.object({
   applicationId: z.number().int().positive(),
@@ -38,6 +40,7 @@ const profileInput = z.object({
 });
 const checkoutInput = profileInput.extend({
   state: z.enum(NIGERIAN_STATES),
+  acceptedTermsVersionId: z.number().int().positive().optional(),
   idempotencyKey: z.uuid(),
   deliveryMethod: z.enum(["standard", "express"]),
   items: z.array(z.object({
@@ -143,6 +146,14 @@ export const appRouter = router({
     mine: protectedProcedure.query(({ ctx }) => db.listCustomerOrders(ctx.user.id)),
     ...customerDeliveryProcedures,
     createCheckout: protectedProcedure.input(checkoutInput).mutation(async ({ ctx, input }) => {
+      // Current customer terms must be accepted before payment (POL-03, US-POL-01); re-accepted after a new version (POL-06).
+      const terms = await getCurrentPolicy("customer-terms");
+      if (terms) {
+        if (input.acceptedTermsVersionId !== terms.id) {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Please read and accept the current terms and conditions to continue." });
+        }
+        await recordAcceptance(ctx.user.id, "customer-terms", terms.id);
+      }
       const provider = activeCheckoutProvider();
       if (!isProviderConfigured(provider)) {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: `${PAYMENT_PROVIDER_LABELS[provider]} hosted checkout is not configured yet.` });
@@ -274,7 +285,8 @@ export const appRouter = router({
       }
     }),
     products: sellerProcedure.query(({ ctx }) => db.listSellerProducts(ctx.user.id)),
-    createProduct: sellerProcedure.input(z.object(sellerProductFields)).mutation(({ ctx, input }) => {
+    createProduct: sellerProcedure.input(z.object(sellerProductFields)).mutation(async ({ ctx, input }) => {
+      await assertSellerAgreementAccepted(ctx.user);
       const { priceNaira, ...product } = input;
       return db.createSellerProduct(ctx.user.id, { ...product, priceKobo: priceNaira * 100 });
     }),
@@ -285,6 +297,7 @@ export const appRouter = router({
         status: z.enum(["draft", "published", "archived"]),
       }).partial().refine(changes => Object.keys(changes).length > 0, "At least one change is required."),
     })).mutation(async ({ ctx, input }) => {
+      await assertSellerAgreementAccepted(ctx.user);
       const { priceNaira, ...rest } = input.changes;
       try {
         const product = await db.updateSellerProduct({
@@ -310,6 +323,8 @@ export const appRouter = router({
     orders: sellerProcedure.query(({ ctx }) => db.listOrdersForSeller(ctx.user.id)),
     ...sellerFinanceProcedures,
     ...sellerSettlementProcedures,
+    ...sellerCaseProcedures,
+    ...sellerAgreementProcedures,
     fulfillmentOrders: protectedProcedure.query(async ({ ctx }) => {
       await assertSellerFulfillmentAccess(ctx.user);
       return db.listOrdersForSeller(ctx.user.id);
@@ -400,8 +415,10 @@ NaijaKoblas`,
       return decision.application;
     }),
     ...staffArtisanProcedures,
+    ...staffCaseProcedures,
   }),
   artisan: artisanRouter,
+  cases: router(customerCaseProcedures),
   policies: publicPoliciesRouter,
 
   admin: router({
