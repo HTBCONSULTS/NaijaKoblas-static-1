@@ -271,3 +271,7 @@ html:not(.dark) .account-summary { background: var(--ref-deep); }
 /* Verified artisan badge */
 .verified-artisan { display: inline-flex; align-items: center; gap: 4px; color: var(--nk-green-soft, #1b6b3c); font-size: 12px; font-weight: 700; vertical-align: middle; }
 .seller-store-hero .verified-artisan { margin: 4px 0 6px; font-size: 13px; }
+
+/* Customer order tracking */
+.tracking-timeline { margin: 10px 0 0; padding-left: 18px; color: var(--ref-muted); font-size: 13px; line-height: 1.7; }
+.tracking-timeline strong { color: var(--ref-text); }

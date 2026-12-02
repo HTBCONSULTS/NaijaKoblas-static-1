@@ -8,6 +8,8 @@ const EXPRESS_SHIPPING_KOBO = 750_000;
 export function calculateCheckoutAmounts(
   lines: Array<{ unitPriceKobo: number; quantity: number }>,
   deliveryMethod: DeliveryMethod,
+  /** Zone-based shipping already calculated by the caller; omitted, the legacy flat rates apply. */
+  zoneShippingKobo?: number,
 ) {
   if (!lines.length) throw new Error("A checkout needs at least one line item.");
   let subtotalKobo = 0;
@@ -27,7 +29,7 @@ export function calculateCheckoutAmounts(
       throw new Error("The order total is outside the supported range.");
     }
   }
-  const shippingKobo = deliveryMethod === "express"
+  const shippingKobo = zoneShippingKobo !== undefined ? zoneShippingKobo : deliveryMethod === "express"
     ? EXPRESS_SHIPPING_KOBO
     : subtotalKobo >= FREE_STANDARD_SHIPPING_THRESHOLD_KOBO ? 0 : STANDARD_SHIPPING_KOBO;
   const totalKobo = subtotalKobo + shippingKobo;

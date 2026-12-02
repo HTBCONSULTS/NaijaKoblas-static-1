@@ -7,6 +7,9 @@ import {
   adminBootstrap,
   artisanProfiles,
   commissionRules,
+  fulfillmentEvents,
+  orderDeliveryDetails,
+  shippingZones,
   orderItemCommissions,
   sellerLedgerEntries,
   policyAcceptances,
@@ -39,6 +42,8 @@ import { canTransitionFulfillment, deriveFulfillmentOrderStatus, type Fulfillmen
 import { checkoutFingerprint } from "./commerce/idempotency";
 import { calculateCheckoutAmounts } from "./commerce/pricing";
 import { splitLineEarnings } from "./commerce/commission";
+import { quoteShipping } from "./commerce/shipping";
+import { sendEmail } from "./_core/email";
 
 /** Approved under the verification process (submitted artisan file), not merely an approved legacy one-click seller. */
 const verifiedArtisanSql = sql<boolean>`EXISTS (SELECT 1 FROM "sellerApplications" sa JOIN "artisanProfiles" ap ON ap."applicationId" = sa."id"
@@ -1189,6 +1194,8 @@ export async function getPublicStore(storeId: number) {
 export type CheckoutItemInput = { productId: string; quantity: number; size: string };
 export type CreateOrderInput = CustomerProfileInput & {
   idempotencyKey: string;
+  /** Destination state; required by the checkout API, used for delivery zone pricing. */
+  state?: string;
   deliveryMethod: DeliveryMethod;
   items: CheckoutItemInput[];
 };
@@ -1251,12 +1258,18 @@ export async function createPendingOrder(customerUserId: number, input: CreateOr
       if (reserved.length !== 1) throw new CommerceValidationError("Stock changed while you were checking out. Please refresh your cart.");
     }
 
+    const zones = await tx.select().from(shippingZones);
+    const shippingQuote = quoteShipping({
+      zones, state: input.state ?? "", deliveryMethod: input.deliveryMethod,
+      sellerShipments: new Set(orderLines.map(({ product }) => product.sellerUserId)).size,
+    });
+    if (shippingQuote.kind === "unavailable") throw new CommerceValidationError(shippingQuote.reason);
     let totals: ReturnType<typeof calculateCheckoutAmounts>;
     try {
       totals = calculateCheckoutAmounts(orderLines.map(({ line, product }) => ({
         unitPriceKobo: product.priceKobo,
         quantity: line.quantity,
-      })), input.deliveryMethod);
+      })), input.deliveryMethod, shippingQuote.kind === "zone" ? shippingQuote.shippingKobo : undefined);
     } catch (error) {
       throw new CommerceValidationError(error instanceof Error ? error.message : "The order total is invalid.");
     }
@@ -1315,6 +1328,14 @@ export async function createPendingOrder(customerUserId: number, input: CreateOr
       size: line.size,
       lineTotalKobo,
     }))).returning({ id: orderItems.id, lineTotalKobo: orderItems.lineTotalKobo });
+    if (input.state) {
+      await tx.insert(orderDeliveryDetails).values({
+        orderId: order.id, customerUserId, state: input.state,
+        shippingZoneId: shippingQuote.kind === "zone" ? shippingQuote.zoneId : null,
+        estimate: shippingQuote.kind === "zone" ? shippingQuote.estimate || null : null,
+        sellerShipments: new Set(orderLines.map(({ product }) => product.sellerUserId)).size,
+      });
+    }
     // Commission is fixed at purchase time; a later rate change never alters this order.
     const rule = (await tx.select().from(commissionRules).orderBy(desc(commissionRules.id)).limit(1))[0];
     await tx.insert(orderItemCommissions).values(insertedItems.map(item => ({
@@ -1449,7 +1470,7 @@ export async function markPaymentSucceeded(input: {
 }) {
   const database = await requireDb();
   try {
-    return await database.transaction(async tx => {
+    const outcome = await database.transaction(async tx => {
     const records = await tx.select({ payment: paymentTransactions, order: orders })
       .from(paymentTransactions).innerJoin(orders, eq(paymentTransactions.orderId, orders.id))
       .where(eq(paymentTransactions.reference, input.reference)).limit(1).for("update");
@@ -1535,11 +1556,55 @@ export async function markPaymentSucceeded(input: {
     ]).onConflictDoNothing();
     return { success: true as const, alreadyProcessed: false };
     });
+    if (outcome.success && !outcome.alreadyProcessed) void sendPaidOrderEmails(input.reference);
+    return outcome;
   } catch (error) {
     if (hasPostgresConstraint(error, "paymentTransactions_providerTransactionId_unique")) {
       return { success: false as const, reason: "provider_transaction_reused" as const };
     }
     throw error;
+  }
+}
+
+/** Best-effort emails after a verified payment (LOG-05): the customer's confirmation and each seller's "new order". */
+async function sendPaidOrderEmails(paymentReference: string) {
+  try {
+    const database = await requireDb();
+    const record = (await database.select({ order: orders }).from(paymentTransactions)
+      .innerJoin(orders, eq(orders.id, paymentTransactions.orderId)).where(eq(paymentTransactions.reference, paymentReference)).limit(1))[0];
+    if (!record) return;
+    const lines = await database.select({ name: orderItems.nameSnapshot, quantity: orderItems.quantity, sellerEmail: users.email })
+      .from(orderItems).innerJoin(users, eq(users.id, orderItems.sellerUserId)).where(eq(orderItems.orderId, record.order.id));
+    const total = (record.order.totalKobo / 100).toLocaleString("en-NG");
+    const list = (items: string[]) => items.join("\n");
+    await sendEmail({
+      to: record.order.email,
+      subject: `NaijaKoblas order ${record.order.reference} confirmed`,
+      text: `Thank you, ${record.order.firstName}. Your payment of ₦${total} for order ${record.order.reference} is confirmed.
+
+${list(lines.map(line => `• ${line.name} × ${line.quantity}`))}
+
+Each artisan will now prepare your items. Track your order from your NaijaKoblas account.
+
+NaijaKoblas`,
+    });
+    const bySeller = new Map<string, string[]>();
+    for (const line of lines) if (line.sellerEmail) bySeller.set(line.sellerEmail, [...(bySeller.get(line.sellerEmail) ?? []), `• ${line.name} × ${line.quantity}`]);
+    for (const [email, items] of bySeller) {
+      await sendEmail({
+        to: email,
+        subject: `New paid order ${record.order.reference}`,
+        text: `A customer has paid for order ${record.order.reference}:
+
+${list(items)}
+
+Ship to ${record.order.city}. Open Seller workspace > Orders to prepare and dispatch it.
+
+NaijaKoblas`,
+      });
+    }
+  } catch {
+    console.warn("[Email] Paid-order emails were skipped.");
   }
 }
 
@@ -1621,6 +1686,7 @@ export async function updateSellerOrderItemFulfillment(input: {
   status: FulfillmentStatus;
   carrier?: string | null;
   trackingNumber?: string | null;
+  proofOfDelivery?: string | null;
 }) {
   const database = await requireDb();
   return database.transaction(async tx => {
@@ -1679,6 +1745,12 @@ export async function updateSellerOrderItemFulfillment(input: {
         trackingNumber: updatedItem.trackingNumber,
       },
     });
+    if (input.status !== record.item.fulfillmentStatus || input.carrier !== undefined || input.trackingNumber !== undefined) {
+      await tx.insert(fulfillmentEvents).values({
+        orderItemId: updatedItem.id, status: input.status, carrier: updatedItem.carrier, trackingNumber: updatedItem.trackingNumber,
+        note: input.status === "fulfilled" ? input.proofOfDelivery ?? null : null, actorUserId: input.sellerUserId,
+      });
+    }
     await tx.insert(userNotifications).values({
       recipientUserId: record.order.customerUserId,
       eventKey: notificationEventKey("order", record.order.id, "item", updatedItem.id, "fulfillment", input.status),
@@ -1687,7 +1759,7 @@ export async function updateSellerOrderItemFulfillment(input: {
       message: `${updatedItem.nameSnapshot} is now marked ${input.status.replaceAll("_", " ")}.`,
       href: "/account",
     }).onConflictDoNothing();
-    return { success: true as const, item: updatedItem, orderStatus: nextOrderStatus };
+    return { success: true as const, item: updatedItem, orderStatus: nextOrderStatus, customerEmail: record.order.email, orderReference: record.order.reference, statusChanged: input.status !== record.item.fulfillmentStatus };
   });
 }
 

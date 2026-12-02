@@ -7,6 +7,7 @@ export type CheckoutFingerprintInput = {
   phone: string;
   address: string;
   city: string;
+  state?: string;
   deliveryMethod: "standard" | "express";
   items: Array<{ productId: string; size: string; quantity: number }>;
 };
@@ -30,6 +31,7 @@ export function checkoutFingerprint(input: CheckoutFingerprintInput) {
     phone: input.phone,
     address: input.address,
     city: input.city,
+    ...(input.state ? { state: input.state } : {}),
     deliveryMethod: input.deliveryMethod,
     items,
   });

@@ -525,6 +525,56 @@ export const refunds = pgTable("refunds", {
   knownStatus: check("refunds_status", sql`${table.status} IN ('pending', 'processing', 'succeeded', 'failed')`),
 }));
 
+/** Delivery zones and rates set by NaijaKoblas (LOG-02/03). Charged once per seller shipment in an order. */
+export const shippingZones = pgTable("shippingZones", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 80 }).notNull(),
+  states: jsonb("states").$type<string[]>().notNull(),
+  standardKobo: integer("standardKobo").notNull(),
+  expressKobo: integer("expressKobo"),
+  standardEstimate: varchar("standardEstimate", { length: 40 }).notNull(),
+  expressEstimate: varchar("expressEstimate", { length: 40 }),
+  isActive: boolean("isActive").default(true).notNull(),
+  updatedAt: updatedAt(),
+}, table => ({
+  nonNegative: check("shippingZones_rates", sql`${table.standardKobo} >= 0 AND (${table.expressKobo} IS NULL OR ${table.expressKobo} >= 0)`),
+}));
+
+/** Every fulfilment change on an order line, for the customer's tracking timeline and overdue checks (LOG-08). */
+export const fulfillmentEvents = pgTable("fulfillmentEvents", {
+  id: serial("id").primaryKey(),
+  orderItemId: integer("orderItemId").notNull(),
+  status: varchar("status", { length: 24 }).notNull(),
+  carrier: varchar("carrier", { length: 100 }),
+  trackingNumber: varchar("trackingNumber", { length: 120 }),
+  note: varchar("note", { length: 300 }),
+  actorUserId: integer("actorUserId"),
+  createdAt: createdAt(),
+}, table => ({
+  itemFk: foreignKey({ name: "fulfillmentEvents_item_fk", columns: [table.orderItemId], foreignColumns: [orderItems.id] }).onDelete("cascade"),
+  actorFk: foreignKey({ name: "fulfillmentEvents_actor_fk", columns: [table.actorUserId], foreignColumns: [users.id] }).onDelete("set null"),
+  itemCreatedIdx: index("fulfillmentEvents_item_createdAt_idx").on(table.orderItemId, table.createdAt),
+}));
+
+/**
+ * Delivery details for an order. Kept out of the baseline orders table, whose columns the migration runner
+ * fingerprints on every deploy.
+ */
+export const orderDeliveryDetails = pgTable("orderDeliveryDetails", {
+  orderId: integer("orderId").primaryKey(),
+  customerUserId: integer("customerUserId").notNull(),
+  state: varchar("state", { length: 60 }).notNull(),
+  shippingZoneId: integer("shippingZoneId"),
+  estimate: varchar("estimate", { length: 60 }),
+  sellerShipments: integer("sellerShipments").notNull(),
+  createdAt: createdAt(),
+}, table => ({
+  orderFk: foreignKey({ name: "orderDeliveryDetails_order_fk", columns: [table.orderId], foreignColumns: [orders.id] }).onDelete("cascade"),
+  zoneFk: foreignKey({ name: "orderDeliveryDetails_zone_fk", columns: [table.shippingZoneId], foreignColumns: [shippingZones.id] }).onDelete("set null"),
+  customerIdx: index("orderDeliveryDetails_customer_idx").on(table.customerUserId),
+}));
+
+export type ShippingZone = typeof shippingZones.$inferSelect;
 export type AccountRole = (typeof accountRoles)[number];
 export type SettlementStatus = (typeof settlementStatuses)[number];
 export type ArtisanProfile = typeof artisanProfiles.$inferSelect;
