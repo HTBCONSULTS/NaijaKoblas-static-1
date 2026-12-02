@@ -32,6 +32,7 @@ const AdminCustomersPage = lazy(() => import("./admin/OperationsPages").then(mod
 const AdminCategoriesPage = lazy(() => import("./admin/OperationsPages").then(module => ({ default: module.AdminCategoriesPage })));
 const AdminAnalyticsPage = lazy(() => import("./admin/OperationsPages").then(module => ({ default: module.AdminAnalyticsPage })));
 const AdminSettingsPage = lazy(() => import("./admin/OperationsPages").then(module => ({ default: module.AdminSettingsPage })));
+const AdminPrivacyPage = lazy(() => import("./admin/PrivacyPage").then(module => ({ default: module.AdminPrivacyPage })));
 const AdminCasesPage = lazy(() => import("./admin/CasesPage").then(module => ({ default: module.AdminCasesPage })));
 const AdminDeliveryPage = lazy(() => import("./admin/DeliveryPage").then(module => ({ default: module.AdminDeliveryPage })));
 const AdminFinancePage = lazy(() => import("./admin/FinancePage").then(module => ({ default: module.AdminFinancePage })));
@@ -52,6 +53,7 @@ const sections = [
   { label: "Delivery", href: "/admin/delivery", icon: Truck },
   { label: "Finance", href: "/admin/finance", icon: Wallet },
   { label: "Policies", href: "/admin/policies", icon: FileText },
+  { label: "Privacy requests", href: "/admin/privacy", icon: ShieldCheck },
   { label: "Audit log", href: "/admin/audit", icon: Activity },
   { label: "Contact inbox", href: "/admin/contact", icon: Mail },
   { label: "Access & payments", href: "/admin/operations", icon: ShieldCheck },
@@ -213,6 +215,7 @@ export function AdminWorkspacePage() {
   else if (path === "/admin/categories") section = <AdminCategoriesPage />;
   else if (path === "/admin/analytics") section = <AdminAnalyticsPage />;
   else if (path === "/admin/settings") section = <AdminSettingsPage />;
+  else if (path === "/admin/privacy") section = <AdminPrivacyPage />;
   else if (path === "/admin/cases") section = <AdminCasesPage />;
   else if (path === "/admin/delivery") section = <AdminDeliveryPage />;
   else if (path === "/admin/finance") section = <AdminFinancePage />;

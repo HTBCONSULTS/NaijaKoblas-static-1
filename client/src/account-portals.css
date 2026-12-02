@@ -280,3 +280,11 @@ html:not(.dark) .account-summary { background: var(--ref-deep); }
 .policy-body { white-space: pre-wrap; max-width: 75ch; line-height: 1.75; }
 .checkout-terms { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; font-size: 13px; line-height: 1.5; }
 .checkout-terms input { margin-top: 3px; }
+
+/* Cookie consent */
+.cookie-consent { position: fixed; z-index: 60; left: 16px; right: 16px; bottom: 16px; max-width: 640px; margin: 0 auto; padding: 18px 20px; border: 1px solid var(--line, rgba(0,0,0,.12)); border-radius: 10px; background: var(--paper, #fff); color: var(--ink, #15201a); box-shadow: 0 12px 40px rgba(0,0,0,.25); font-size: 14px; line-height: 1.55; }
+html.dark .cookie-consent { background: #10251a; color: #eef4ee; }
+.cookie-consent p { margin: 0 0 12px; }
+.cookie-consent__actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.footer-link-button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.footer-link-button:hover, .footer-link-button:focus-visible { text-decoration: underline; }
