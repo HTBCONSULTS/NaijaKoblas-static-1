@@ -39,8 +39,9 @@ function Router() {
     <Route path="/about" component={AboutPage} />
     <Route path="/contact" component={ContactPage} />
     <Route path="/vendor" component={VendorPage} />
-    <Route path="/login" component={() => <AuthPage />} />
-    <Route path="/signup" component={() => <AuthPage signup />} />
+    {/* Children, not an inline component: a new component type each render would remount Clerk mid-flow and resend codes. */}
+    <Route path="/login"><AuthPage /></Route>
+    <Route path="/signup"><AuthPage signup /></Route>
     <Route path="/waitlist" component={WaitlistPage} />
     <Route path="/account/orders/:reference" component={OrderTrackingPage} />
     <Route path="/account/cases/:caseId" component={CaseDetailPage} />
