@@ -73,8 +73,10 @@ function TrpcApplication({ getToken }: { getToken?: () => Promise<string | null>
 }
 
 function ClerkApplication() {
-  const { getToken, isLoaded, isSignedIn } = useClerkAuth();
+  const { getToken, isLoaded, isSignedIn, userId } = useClerkAuth();
   const clerk = useClerk();
+  // Answers cached while signed out (auth.me = null) must not survive a sign-in, sign-out or account switch.
+  useEffect(() => { if (isLoaded) void queryClient.resetQueries(); }, [isLoaded, userId]);
   const runtime = useMemo(() => ({
     status: "ready" as const,
     isLoaded,
