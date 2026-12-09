@@ -78,6 +78,8 @@ function ClerkAuthFlow({ signup }: { signup: boolean }) {
       : account.data?.role === "admin" ? ["Admin portal", "/admin"]
         : ["My account", "/account"];
   const appearance = naijaKoblasClerkAppearance(theme);
+  // Escape hatch when Clerk says signed in but the marketplace account never arrives.
+  const signOutAgain = <button type="button" className="text-button auth-inline-action" onClick={() => { if (runtime.signOut) void runtime.signOut(); }}>Sign out and sign in again</button>;
 
   return <AuthFrame>
     {emailVerificationRequired
@@ -90,12 +92,12 @@ function ClerkAuthFlow({ signup }: { signup: boolean }) {
         ? <><AuthIntro label="Secure member access" title="Preparing your account." copy="Connecting to NaijaKoblas securely." /><p className="auth-page-message">Please wait while Clerk checks your current session.</p></>
         : isSignedIn
           ? account.isLoading
-            ? <><AuthIntro label="Your account" title="Finishing your sign-in." copy="Your verified Clerk identity is being matched to your marketplace account." /><p className="auth-page-message">This should only take a moment.</p></>
+            ? <><AuthIntro label="Your account" title="Finishing your sign-in." copy="Your verified Clerk identity is being matched to your marketplace account." /><p className="auth-page-message">This should only take a moment.</p>{signOutAgain}</>
             : account.error
-              ? <><AuthIntro label="Account connection" title="We could not load your account." copy="Authentication succeeded, but the marketplace account service could not be reached." /><p className="auth-page-message">Please try again shortly or return to the store.</p><Link className="button button--lime button--full auth-state-button" href="/">Return to the storefront <ArrowRight size={16} /></Link></>
+              ? <><AuthIntro label="Account connection" title="We could not load your account." copy="Authentication succeeded, but the marketplace account service could not be reached." /><p className="auth-page-message">Please try again shortly or return to the store.</p><Link className="button button--lime button--full auth-state-button" href="/">Return to the storefront <ArrowRight size={16} /></Link>{signOutAgain}</>
               : account.data
                 ? <><AuthIntro label="Signed in securely" title={`Welcome${account.data.name ? `, ${account.data.name}` : " back"}.`} copy={`Your NaijaKoblas access is ready. Your account role is ${account.data.role}.`} /><Link className="button button--lime button--full auth-state-button" href={returnTo}>{returnTo === "/account" ? portal[0] : "Continue"} <ArrowRight size={16} /></Link></>
-                : <><AuthIntro label="Account connection" title="Your profile is not ready yet." copy="Clerk signed you in, but the marketplace did not return a NaijaKoblas account." /><p className="auth-page-message">Please retry once or contact support.</p><button type="button" className="button button--lime button--full auth-state-button" disabled={account.isFetching} onClick={() => void account.refetch()}>{account.isFetching ? "Retrying…" : "Retry"}</button><Link className="button button--lime button--full auth-state-button" href="/">Return to the storefront <ArrowRight size={16} /></Link></>
+                : <><AuthIntro label="Account connection" title="Your profile is not ready yet." copy="Clerk signed you in, but the marketplace did not return a NaijaKoblas account." /><p className="auth-page-message">Please retry once or contact support.</p><button type="button" className="button button--lime button--full auth-state-button" disabled={account.isFetching} onClick={() => void account.refetch()}>{account.isFetching ? "Retrying…" : "Retry"}</button><Link className="button button--lime button--full auth-state-button" href="/">Return to the storefront <ArrowRight size={16} /></Link>{signOutAgain}</>
           : <>
               <AuthIntro
                 label={signup ? "Join the NaijaKoblas community" : "Secure member access"}

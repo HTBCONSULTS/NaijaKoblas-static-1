@@ -1,9 +1,10 @@
 import { Link, useLocation } from "wouter";
-import { ArrowRight, BadgeCheck, CalendarDays, ChevronDown, Facebook, Footprints, Heart, House, Instagram, LayoutGrid, Linkedin, Lock, Mail, Menu, Search, Shirt, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Truck, UserRound, UsersRound, Wallet, X, Youtube, type LucideIcon } from "lucide-react";
+import { ArrowRight, BadgeCheck, CalendarDays, ChevronDown, Facebook, Footprints, Heart, House, Instagram, LayoutGrid, Linkedin, Lock, LogOut, Mail, Menu, Search, Shirt, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Truck, UserRound, UsersRound, Wallet, X, Youtube, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useStore, type Product, money } from "@/store";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useAuthRuntime } from "@/_core/auth-runtime";
 import { NotificationBell } from "./NotificationBell";
 import { VerifiedArtisanBadge } from "./VerifiedArtisanBadge";
 import { CookieConsent, openCookieSettings } from "./CookieConsent";
@@ -30,6 +31,7 @@ export function Navbar() {
   const { cartCount } = useStore();
   const { theme, toggleTheme } = useTheme();
   const auth = useAuth();
+  const runtime = useAuthRuntime();
   const [open, setOpen] = useState(false);
   const navRef = useRef<HTMLElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -125,6 +127,8 @@ export function Navbar() {
         {auth.isAuthenticated && <span className="nk-bell"><NotificationBell /></span>}
         <Link href="/cart" className="nk-icon" aria-label={`Cart with ${cartCount} items`}><ShoppingCart size={20} />{cartCount > 0 && <b>{cartCount}</b>}</Link>
         <Link href={auth.isAuthenticated ? "/account" : "/login"} className="nk-icon nk-account" aria-label={auth.isAuthenticated ? "Account" : "Sign in"}><UserRound size={20} /></Link>
+        {/* Signed in with Clerk but no marketplace account loaded: let the person reset their session. */}
+        {runtime.isSignedIn && !auth.loading && !auth.isAuthenticated && <button type="button" className="nk-icon" aria-label="Sign out" title="Sign out and sign in again" onClick={() => void auth.logout()}><LogOut size={18} /></button>}
         <button type="button" className="nk-icon nk-theme" aria-label="Toggle light or dark theme" aria-pressed={theme === "dark"} onClick={() => toggleTheme?.()}><Sparkles size={17} /></button>
       </div>
     </div>
