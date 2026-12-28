@@ -36,7 +36,7 @@ export function MakersExhibitionPanels() {
       <div><span className="eyebrow">Meet the makers</span><h2>The People Behind the Craft</h2><p>A growing community of Nigerian artisans preserving tradition, creating jobs and shaping the future of African leather.</p><Link href="/makers" className="button button--outline">Meet Our Makers <ArrowRight size={16} /></Link></div>
     </article>
     <article className="nk-panel nk-panel--exhibition">
-      <div><span className="nk-tag"><CalendarDays size={14} aria-hidden="true" /> Proposed for April 2027</span><h2>NaijaKoblas Exhibition 2027</h2><p>A gathering that celebrates Nigerian leather craftsmanship, unites makers, brands and partners, and showcases the best of our creativity to the world.</p><Link href="/exhibition" className="button button--dark">Register Your Interest <ArrowRight size={16} /></Link></div>
+      <div><span className="nk-tag"><CalendarDays size={14} aria-hidden="true" /> Proposed for 2027</span><h2>NaijaKoblas Exhibition 2027</h2><p>A gathering that celebrates Nigerian leather craftsmanship, unites makers, brands and partners, and showcases the best of our creativity to the world.</p><Link href="/exhibition" className="button button--dark">Register Your Interest <ArrowRight size={16} /></Link></div>
       <img src="/nk/nk-hands-to-world.jpg" alt="" loading="lazy" />
     </article>
   </section>;
@@ -139,7 +139,7 @@ export function ExhibitionPage() {
   return <main className="nk-page nk-exhibition">
     <section className="container-wide nk-story-hero-inner nk-exhibition-top">
       <div className="nk-story-hero-copy">
-        <span className="nk-tag"><CalendarDays size={14} aria-hidden="true" /> Proposed for April 2027</span>
+        <span className="nk-tag"><CalendarDays size={14} aria-hidden="true" /> Proposed for 2027</span>
         <h1>NaijaKoblas <em>Exhibition 2027</em></h1>
         <p className="nk-tagline">Every Stitch Has a Story. Every Maker Has a Journey.</p>
         <span className="nk-rule" aria-hidden="true" />
@@ -476,7 +476,7 @@ export function AboutPage() {
       </div>
       <div className="container-wide nk-duo" id="impact">
         <article className="nk-duo-world"><div><h2>From Nigerian Hands to the World</h2><p>Preserving and celebrating our heritage while creating global visibility for Nigerian leather craftsmanship; sharing our creativity, quality and cultural identity with a wider world.</p></div><img src="/nk/nk-hands-to-world.jpg" alt="NK monogram on leather beside Ankara fabric" loading="lazy" /></article>
-        <article className="nk-duo-exhibition"><div><span className="nk-tag">Proposed for April 2027</span><h2>NaijaKoblas Exhibition 2027</h2><p>A landmark gathering to showcase Nigerian leather talent, stories, innovation and craftsmanship to a global audience.</p><Link href="/exhibition" className="button button--dark">Register Your Interest <ArrowRight size={16} /></Link></div><img src="/nk/nk-exhibition-tag.jpg" alt="" loading="lazy" /></article>
+        <article className="nk-duo-exhibition"><div><span className="nk-tag">Proposed for 2027</span><h2>NaijaKoblas Exhibition 2027</h2><p>A landmark gathering to showcase Nigerian leather talent, stories, innovation and craftsmanship to a global audience.</p><Link href="/exhibition" className="button button--dark">Register Your Interest <ArrowRight size={16} /></Link></div><img src="/nk/nk-exhibition-tag.jpg" alt="" loading="lazy" /></article>
       </div>
     </section>
   </main>;
