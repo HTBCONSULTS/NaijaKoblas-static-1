@@ -43,6 +43,13 @@ describe("Clerk server configuration", () => {
     expect(() => parseConfiguredAppOrigin("https://naijakoblas.example/?mode=test", true)).toThrow("must contain only the storefront origin");
   });
 
+  it("trusts both the apex and www forms of a custom domain", () => {
+    for (const appBaseUrl of ["https://naijakoblas.com", "https://www.naijakoblas.com"]) {
+      const parties = getClerkServerConfig({ ...validClerkEnvironment, appBaseUrl }).authorizedParties;
+      expect([...parties].sort()).toEqual(["https://naijakoblas.com", "https://www.naijakoblas.com"]);
+    }
+  });
+
   it("allows plain HTTP only for loopback development and normalizes the origin", () => {
     expect(parseConfiguredAppOrigin("http://localhost:3000/", false)).toBe("http://localhost:3000");
     expect(parseConfiguredAppOrigin("http://127.0.0.1:3000", false)).toBe("http://127.0.0.1:3000");

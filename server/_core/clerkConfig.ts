@@ -38,6 +38,17 @@ export function parseConfiguredAppOrigin(value: string | null | undefined, isPro
   return url.origin;
 }
 
+/** The apex and www forms of a custom domain serve the same storefront, so trust both. */
+export function storefrontOrigins(appOrigin: string): string[] {
+  const url = new URL(appOrigin);
+  const labels = url.hostname.split(".");
+  if (url.protocol !== "https:") return [url.origin];
+  if (labels[0] === "www") url.hostname = labels.slice(1).join(".");
+  else if (labels.length === 2) url.hostname = `www.${url.hostname}`;
+  else return [url.origin];
+  return [appOrigin, url.origin];
+}
+
 export function getClerkServerConfig(environment: ClerkEnvironment): ClerkServerConfig {
   const publishableKey = environment.clerkPublishableKey?.trim() || null;
   const secretKey = environment.clerkSecretKey?.trim() || null;
@@ -59,7 +70,7 @@ export function getClerkServerConfig(environment: ClerkEnvironment): ClerkServer
     appOrigin,
     publishableKey: enabled ? publishableKey : null,
     secretKey: enabled ? secretKey : null,
-    authorizedParties: enabled && appOrigin ? [appOrigin] : [],
+    authorizedParties: enabled && appOrigin ? storefrontOrigins(appOrigin) : [],
   };
 }
 
