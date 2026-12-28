@@ -993,7 +993,7 @@ export function AdminProductManagementPage() {
                       setError(null);
                     }}
                   >
-                    <td>
+                    <td data-label="Product">
                       <div className="admin-products-product-cell">
                         <div className="admin-products-thumbnail">
                           {product.imageUrl ? (
@@ -1011,7 +1011,7 @@ export function AdminProductManagementPage() {
                         </div>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Seller / store">
                       <strong>
                         {product.store?.displayName ?? "Store unavailable"}
                       </strong>
@@ -1031,10 +1031,10 @@ export function AdminProductManagementPage() {
                           : "Store active"}
                       </small>
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <StatusBadge status={product.status} />
                     </td>
-                    <td>
+                    <td data-label="Stock">
                       <strong>{product.inventoryCount}</strong>
                       <small>
                         {product.inventoryCount === 0
@@ -1044,7 +1044,7 @@ export function AdminProductManagementPage() {
                             : "Available"}
                       </small>
                     </td>
-                    <td>
+                    <td data-label="Media">
                       <strong>{product.imageCount}</strong>
                       <small>
                         {product.primaryImageCount
@@ -1052,13 +1052,13 @@ export function AdminProductManagementPage() {
                           : "No primary"}
                       </small>
                     </td>
-                    <td>
+                    <td data-label="Created / updated">
                       <small>
                         {shortDateFormatter.format(new Date(product.createdAt))}
                       </small>
                       <small>{formatDate(product.updatedAt)}</small>
                     </td>
-                    <td>
+                    <td data-label="">
                       <button
                         type="button"
                         className="button button--outline admin-products-row-button"

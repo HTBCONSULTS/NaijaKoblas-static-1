@@ -201,3 +201,25 @@
 .seller-background-actions label.button { cursor: pointer; }
 .seller-background-actions .is-disabled { opacity: .55; pointer-events: none; }
 .seller-background small { color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+/* Phone layouts for the admin console and the collection toolbar. */
+@media (max-width: 860px) {
+  /* The stacked sidebar must not be stretched to fill the screen height. */
+  .admin-workspace-frame { align-content: start; grid-template-rows: auto 1fr; }
+}
+@media (max-width: 640px) {
+  .admin-workspace .admin-table--compact { min-width: 0; }
+  /* Wide tables become one card per record. */
+  .admin-workspace .admin-products-table, .admin-workspace .admin-table--stack { display: block; min-width: 0; }
+  .admin-workspace :is(.admin-products-table, .admin-table--stack) thead { display: none; }
+  .admin-workspace :is(.admin-products-table, .admin-table--stack) :is(tbody, tr, td) { display: block; width: 100%; }
+  .admin-workspace :is(.admin-products-table, .admin-table--stack) tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .admin-workspace :is(.admin-products-table, .admin-table--stack) tr:last-child { border-bottom: 0; }
+  .admin-workspace :is(.admin-products-table, .admin-table--stack) td { padding: 6px 12px; border: 0; overflow-wrap: anywhere; }
+  .admin-workspace :is(.admin-products-table, .admin-table--stack) td[data-label]:not([data-label=""]):not(:first-child)::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .admin-workspace :is(.admin-products-table, .admin-table--stack) td .button { width: 100%; justify-content: center; }
+
+  .store-app .catalog-results-heading { flex-wrap: wrap; justify-content: space-between; row-gap: 0; }
+  .store-app .catalog-results-heading .nk-sort { order: 3; width: 100%; margin: 0; padding-bottom: 10px; }
+  .store-app .catalog-results-heading .nk-sort select { flex: 1; min-width: 0; }
+}
