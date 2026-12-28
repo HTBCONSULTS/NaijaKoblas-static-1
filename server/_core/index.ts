@@ -11,22 +11,22 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { ENV } from "./env";
-import { getClerkMiddlewareOptions, getClerkServerConfig, getPublicClerkStatus } from "./clerkConfig";
+import { getClerkMiddlewareOptions, getClerkServerConfig, getPublicClerkStatus, storefrontOrigins } from "./clerkConfig";
 
 async function startServer() {
   const clerkConfig = getClerkServerConfig(ENV);
-  const appOrigin = clerkConfig.appOrigin;
+  const allowedOrigins = clerkConfig.appOrigin ? storefrontOrigins(clerkConfig.appOrigin) : [];
   const clerkOptions = getClerkMiddlewareOptions(clerkConfig);
   const app = express();
   const server = createServer(app);
 
   app.use((req, res, next) => {
     const origin = req.get("origin");
-    if (origin && appOrigin && origin !== appOrigin) {
+    if (origin && allowedOrigins.length && !allowedOrigins.includes(origin)) {
       res.status(403).json({ error: "Origin is not allowed." });
       return;
     }
-    if (origin && appOrigin && origin === appOrigin) {
+    if (origin && allowedOrigins.includes(origin)) {
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.setHeader("Access-Control-Allow-Credentials", "true");
       res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
@@ -35,7 +35,7 @@ async function startServer() {
       res.vary("Origin");
     }
     if (req.method === "OPTIONS") {
-      res.sendStatus(origin && appOrigin === origin ? 204 : 403);
+      res.sendStatus(origin && allowedOrigins.includes(origin) ? 204 : 403);
       return;
     }
     next();
