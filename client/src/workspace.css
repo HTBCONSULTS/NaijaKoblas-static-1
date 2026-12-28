@@ -223,3 +223,6 @@
   .store-app .catalog-results-heading .nk-sort { order: 3; width: 100%; margin: 0; padding-bottom: 10px; }
   .store-app .catalog-results-heading .nk-sort select { flex: 1; min-width: 0; }
 }
+
+/* Keep visually hidden table labels inside the scroll box, so they cannot widen the page. */
+.admin-products-table-wrap, .admin-table-wrap { position: relative; }
